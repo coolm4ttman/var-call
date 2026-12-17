@@ -46,7 +46,6 @@ test('one TV and three phones through a full round', async ({ browser }) => {
   for (const p of [a, b]) {
     await expect(p.locator('#st')).toHaveText('Voting is open');
     await expect(p.locator('#live')).toBeHidden();
-    await expect(p.locator('#note')).toHaveText('Real decisions, real votes.');
     await expect(p.locator('#go')).toBeHidden();
     await expect(p.locator('#qt')).toHaveText("What's the right call?");
     await option(p, 0).click(); // Penalty
@@ -252,7 +251,6 @@ test('all nine decisions play through solo at 360px with one tap each', async ({
     await expect(page.locator('#top .cap')).toHaveText(d.caption);
     await expect(page.locator('#top .bug')).toHaveText(d.home + d.score + d.away + d.minute);
     await expect(page.locator(`#tabs button[data-t="${n}"]`)).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#note')).toHaveText('Real decisions. The crowd is simulated.');
     await expect(page.locator('#ask')).toBeHidden();
     await expect.poll(async () => (await yt(page)).video).toBe(d.youtubeId);
     await noSidewaysScroll(page);
@@ -282,11 +280,10 @@ test('all nine decisions play through solo at 360px with one tap each', async ({
   await expect(page.locator('#top .cap')).toHaveText(DECISIONS[0].caption); // wrapped round to the first
 });
 
-test('the TV runs a big simulated crowd by default and phones say so', async ({ browser }) => {
+test('the TV runs a big simulated crowd by default', async ({ browser }) => {
   const tv = await openTv(await profile(browser, TV), true);
   await expect(tv.locator('#tcrowd')).toHaveAttribute('aria-pressed', 'true');
   const phone = await openPhone(browser, await roomOf(tv));
-  await expect(phone.locator('#note')).toHaveText('Real decisions. The crowd is simulated.');
   await expect(phone.locator('#fans')).toBeHidden(); // nobody has voted yet
 
   await tv.locator('#tgo').click();
@@ -298,7 +295,6 @@ test('the TV runs a big simulated crowd by default and phones say so', async ({ 
 
   await tv.locator('#tcrowd').click(); // turned off: the phone's label stays for this round, since its numbers still include the crowd
   await tv.locator('#tnext').click();
-  await expect(phone.locator('#note')).toHaveText('Real decisions, real votes.');
 });
 
 test('left alone, the TV runs itself: check, result, then the next decision', async ({ browser }) => {

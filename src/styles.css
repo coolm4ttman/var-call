@@ -26,7 +26,7 @@ main{padding:16px 16px 28px;display:grid;gap:18px}
 #res{margin:-16px -16px 0}#res div{padding:16px;background:var(--deep);color:#fff;display:grid;grid-template-columns:1fr auto;align-items:end}#res span{grid-column:1/-1;font-size:17px;font-weight:600}#res b{font-size:42px;font-weight:800;line-height:1.1;white-space:nowrap}#res .agree{background:var(--a);color:var(--deep)}#res .dis{background:var(--b);color:var(--deep)}#res .p{background:var(--soft);color:var(--deep)}
 #pay{text-align:center;display:grid;gap:4px}#net{font-size:40px;font-weight:800;line-height:1.05}#next{background:var(--v);color:#fff;min-height:60px;font-size:20px;margin-top:16px}
 #tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}#tabs button{padding:8px 4px;font-size:15px;min-height:58px;line-height:1.2}#tabs b,#tabs span{display:block}#tabs span{font-size:13px;font-weight:500}#tabs button[aria-pressed=true]{background:var(--v);color:#fff}
-#tvlink{background:var(--deep);color:#fff;justify-content:center;font-size:17px}#note{font-size:13px}
+#tvlink{background:var(--deep);color:#fff;justify-content:center;font-size:17px}
 /* ---------- movement: things arrive and change smoothly instead of snapping ---------- */
 @keyframes in{from{opacity:0;transform:translateY(8px)}}@keyframes pulse{50%{opacity:.4}}
 main>section:not([hidden]),#pulse:not([hidden]){animation:in .28s ease both}

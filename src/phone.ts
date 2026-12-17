@@ -57,7 +57,6 @@ export function createPhone(app: App): Screen {
     const S = app.state, ph = S.phase, d = app.decision();
     $('sec').textContent = String(S.left);
     all('#tabs button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === S.cur)));
-    $('note').textContent = S.t ? 'Real decisions. The crowd is simulated.' : 'Real decisions, real votes.';
     const live = app.open(), shut = ph === 'shut', fans = S.heads[0] + S.heads[1], p = percent(S.heads);
     $('wait').hidden = app.host || !!S.r;
     $('ask').hidden = !(live || shut);
