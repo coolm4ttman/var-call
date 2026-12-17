@@ -35,5 +35,8 @@ describe.skipIf(!process.env.CLICKHOUSE_URL || process.env.VAR_STORE === 'memory
     const mixed = (await tally()).heads[0][1] - t.heads[0][1];
     expect(mixed).toBeGreaterThan(50);
     expect(mixed).toBeLessThan(150);
+    const after = await tally();
+    expect(after.heads[0][0] + after.heads[0][1]).toBe(after.heads[1][0] + after.heads[1][1]); // same number of people on each question
+    expect(after.pool[0]).not.toEqual(after.pool[1]); // but each vote is its own: the two questions don't mirror each other
   }, 30_000);
 });

@@ -31,13 +31,14 @@ WHERE choice IN (0, 1) GROUP BY question, choice FORMAT JSONEachRow`;
 const VOTE = `INSERT INTO votes (room, round, decision, question, voter, choice, stake, simulated)
 SELECT {room:String}, {round:String}, {decision:String}, {question:UInt8}, {voter:String}, {choice:Int8}, {stake:UInt16}, 0`;
 
-/** The simulated crowd is generated inside ClickHouse: n rows per question in one insert */
+/** The simulated crowd is generated inside ClickHouse: n rows per question in one insert.
+    Even rows are question 0 and odd rows question 1, so each vote gets its own random choice and stake. */
 const CROWD = `INSERT INTO votes (room, round, decision, question, voter, choice, stake, simulated)
-SELECT {room:String}, {round:String}, {decision:String}, question,
+SELECT {room:String}, {round:String}, {decision:String}, number % 2,
   concat('sim-', toString(generateUUIDv4())),
-  if(rand(1) / 4294967296 < if(question = 0, {lean0:Float64}, {lean1:Float64}), 0, 1),
+  if(rand(1) / 4294967296 < if(number % 2 = 0, {lean0:Float64}, {lean1:Float64}), 0, 1),
   [50, 100, 100, 250, 500][rand(2) % 5 + 1], 1
-FROM numbers({n:UInt32}) ARRAY JOIN [0, 1] AS question`;
+FROM numbers({rows:UInt32})`;
 
 /** ClickHouse Cloud has several replicas: make a count see every vote already written, whichever replica answers */
 const FRESH = { select_sequential_consistency: '1' };
@@ -58,7 +59,7 @@ function clickhouse(url: string, user: string, password: string, database: strin
   return {
     name: 'clickhouse',
     async vote(v) { await table(); await run(VOTE, { ...v }); },
-    async crowd(c) { await table(); await run(CROWD, { room: c.room, round: c.round, decision: c.decision, n: c.n, lean0: c.lean[0], lean1: c.lean[1] }); },
+    async crowd(c) { await table(); await run(CROWD, { room: c.room, round: c.round, decision: c.decision, rows: c.n * 2, lean0: c.lean[0], lean1: c.lean[1] }); },
     async tally(room, round) {
       await table();
       const t = empty();
