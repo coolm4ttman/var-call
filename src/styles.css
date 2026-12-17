@@ -5,7 +5,7 @@ button,.btn{font:600 16px Outfit,system-ui,sans-serif;min-height:44px;border:0;b
 h1,h2,p{margin:0}h2{font-size:20px;font-weight:700;line-height:1.15}
 :focus-visible{outline:3px solid var(--b);outline-offset:2px}[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.mark{font-weight:800;letter-spacing:-.03em;display:inline-block;transform:skewX(-10deg);line-height:1}.mark b{font-weight:inherit;color:var(--v)}header .mark{color:var(--a)}header .mark b{color:#fff}
+.mark{font-weight:800;letter-spacing:-.03em;display:inline-block;transform:skewX(-10deg);line-height:1}.mark b{font-weight:inherit;color:var(--v)}.mark::before{content:"";display:inline-block;width:.86em;height:1.1em;margin-right:.18em;vertical-align:-.2em;transform:skewX(10deg);background:currentColor;-webkit-mask:url(/logo.png) center/contain no-repeat;mask:url(/logo.png) center/contain no-repeat}header .mark{color:var(--a)}header .mark b{color:#fff}header .mark::before,#wipe .mark::before{background:#fff}
 #top{background:var(--shard),var(--v);color:#fff;padding:8px 16px 14px}
 header{display:flex;align-items:center;justify-content:space-between;min-height:40px;margin-bottom:6px}header h1{font-size:24px}
 #live{font-weight:600;font-size:15px;margin-bottom:8px}
