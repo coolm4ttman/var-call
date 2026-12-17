@@ -1,18 +1,17 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VAR call</title>
-<meta name="claude:search" content="Live voting on real Premier League VAR decisions, like F1's Driver of the Day. Fans watch the clip on their phones, bet points on what VAR will decide and vote on the right call, while a big TV screen styled like a VAR check shows the percentages moving live, then the decision against the public's verdict. Violet and white.">
+<meta name="claude:search" content="Live voting on real Premier League VAR decisions, like F1's Driver of the Day. Fans watch the clip on their phones, vote on the right call with one tap, while a big TV screen styled like a VAR check shows the percentages moving live, then the decision against the public's verdict. Violet and white.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&display=swap">
 </head><body>
 <div id="phone">
-<div id="top"><header><h1 class="mark">VAR call</h1><p><b id="bal">1,000</b> points</p></header><p id="live" aria-live="polite" hidden></p>
+<div id="top"><header><h1 class="mark">VAR call</h1></header><p id="live" aria-live="polite" hidden></p>
 <div class="bug"></div><div class="cap"></div><div id="home"><div id="shot"><div id="none"><p id="what"></p><p id="yt" hidden></p></div><div id="wipe" aria-hidden="true"><span class="mark">VAR</span></div><button class="snd" id="mute" aria-pressed="false" aria-label="Sound on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9z" fill="currentColor"/><path class="off" d="M16 9l6 6m0-6l-6 6"/><path class="on" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button></div></div></div>
 <main>
 <section id="var"><span class="mark" aria-hidden="true">VAR</span><button id="go">Start the check</button><p id="st" aria-live="polite" hidden></p><span id="sec" hidden></span></section>
 <div id="pulse" hidden><div id="clock"><i></i></div><p id="fans"><b></b> <span></span></p></div>
 <section id="wait" hidden><h2>Connecting to the TV</h2><p>Keep the TV screen open on your laptop or TV. Your choices show here as soon as it connects.</p></section>
-<section id="ask" hidden><h2 id="qt"></h2><div id="opts"><button data-i="0"><span></span><b></b><i></i></button><button data-i="1"><span></span><b></b><i></i></button></div><div id="stakes"></div><p id="warn" aria-live="polite"></p></section>
-<section id="mine" hidden><h2 id="mh">Your bets</h2><button data-q="0"><span><small></small><b></b><small></small></span><em></em></button><button data-q="1"><span><small></small><b></b><small></small></span><em></em></button></section>
+<section id="ask" hidden><h2 id="qt">What's the right call?</h2><div id="opts"><button data-i="0"><span></span><b></b></button><button data-i="1"><span></span><b></b></button></div><p id="you" aria-live="polite"></p></section>
 <section id="res" hidden><div><span>VAR decision</span><b id="rd"></b></div><div id="rpb"><span>Fans say</span><b id="rp"></b><b id="rs"></b></div></section>
 <section id="pay" hidden><p id="net"></p><p id="why"></p><button id="next">Next decision</button></section>
 <section id="more"><h2>More real decisions</h2><div id="tabs"></div></section>

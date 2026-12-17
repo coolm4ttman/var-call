@@ -60,7 +60,7 @@ export function createTv(app: App): Screen {
   }
 
   function draw() {
-    const S = app.state, d = app.decision(), n = S.heads[1][0] + S.heads[1][1], p = percent(S.heads[1]);
+    const S = app.state, d = app.decision(), n = S.heads[0] + S.heads[1], p = percent(S.heads);
     const count = (x: number) => `${num(x)} ${x === 1 ? 'vote' : 'votes'}`, votes = count(n);
     all('.line').forEach((l, k) => {
       const i = k % 2, v = n ? (i ? 100 - p : p) : 0; // two lines in the live vote, two in the result

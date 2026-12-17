@@ -1,7 +1,7 @@
 /* Works out which screen this is (solo phone, TV, or a phone that joined a TV), runs the round and wires everything together. */
 import './styles.css';
 import { DECISIONS, type Decision } from './decisions';
-import { canVote, crowdBurst, emptyState, fansSay, readState, roundSeconds, startLean, type Bet, type Phase, type Role, type State } from './game';
+import { canVote, crowdSize, driftLean, emptyState, fansSay, readState, roundSeconds, startLean, type Phase, type Role, type State } from './game';
 import { createPlayer } from './player';
 import { mqttLink, type Link } from './link';
 import { fetchTally, sendVote } from './votes';
@@ -17,7 +17,7 @@ export interface Screen {
   screen(): void;
   /** Numbers changed: update them */
   draw(): void;
-  /** Send again any of this player's votes that didn't get through */
+  /** Send this fan's vote again if it didn't get through */
   resend(): void;
 }
 
@@ -34,8 +34,8 @@ export interface App {
   decision(): Decision;
   /** Can this page vote right now? */
   open(): boolean;
-  /** Record or withdraw this player's bet on question k. Resolves to false if it didn't get through. */
-  cast(k: number, bet: Bet | null): Promise<boolean>;
+  /** Record this fan's vote for option i. Resolves to false if it didn't get through. */
+  cast(i: number): Promise<boolean>;
   load(i: number): void;
   check(): void;
   nextUp(): void;
@@ -92,13 +92,14 @@ function screen() {
 
 /* ---------- running a round (solo and TV) ---------- */
 
-let lean: number[], timers: number[] = [], busy: Promise<void> | null = null;
+let lean = .5, timers: number[] = [], busy: Promise<void> | null = null;
 
 /** Fetch the live count from ClickHouse. crowd = add a burst of simulated fans first. */
 function tick(crowd = false): Promise<void> {
   if (busy) return busy;
   const d = app.decision(), round = app.state.r;
-  const n = crowd && app.test ? crowdBurst(lean, d, 1 - app.state.left / roundSeconds(d)) : 0;
+  const n = crowd && app.test ? crowdSize(1 - app.state.left / roundSeconds(d)) : 0;
+  if (n) lean = driftLean(lean, d);
   busy = fetchTally({ room, round, decision: d.id, crowd: n ? { n, lean } : undefined })
     .then(t => { if (app.state.r === round) { Object.assign(app.state, t); view.draw(); } }, () => {})
     .finally(() => { busy = null; });
@@ -116,7 +117,7 @@ function load(i: number) {
 
 function step(ph: Phase) {
   app.state.phase = ph;
-  if (ph === 'over') app.state.w = fansSay(app.state.heads[1]);
+  if (ph === 'over') app.state.w = fansSay(app.state.heads);
   screen(); push();
 }
 
@@ -146,8 +147,8 @@ function check() {
 
 function nextUp() { load((app.state.cur + 1) % DECISIONS.length); }
 
-function cast(k: number, bet: Bet | null) {
-  return sendVote({ room, round: app.state.r, decision: app.decision().id, id: me, k, i: bet ? bet.i : -1, v: bet ? bet.v : 0 });
+function cast(i: number) {
+  return sendVote({ room, round: app.state.r, decision: app.decision().id, id: me, i });
 }
 
 /* ---------- live link ---------- */

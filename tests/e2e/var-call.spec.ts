@@ -29,7 +29,6 @@ async function openPhone(browser: Browser, room: string | null) {
   return page;
 }
 const option = (page: Page, i: number) => page.locator(`#opts button[data-i="${i}"]`);
-const stake = (page: Page, v: number) => page.locator(`#stakes button[data-v="${v}"]`).click();
 const noSidewaysScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
 const yt = (page: Page) => page.evaluate(() => { const y = (window as any).__yt; return { loads: y.loads.length, video: y.player?.v, state: y.player?.state, time: y.player?.getCurrentTime(), muted: y.player?.muted }; });
 const wipe = (page: Page) => page.locator('#wipe');
@@ -41,19 +40,18 @@ test('one TV and three phones through a full round', async ({ browser }) => {
   await expect(tv.locator('#tst')).toHaveText('Up next');
   await expect(tv.locator('#L .cap')).toHaveText(d.caption);
 
-  /* two phones join and vote before the check starts */
+  /* two phones join and vote before the check starts: one tap each */
   const a = await openPhone(browser, room), b = await openPhone(browser, room);
   for (const p of [a, b]) {
     await expect(p.locator('#st')).toHaveText('Voting is open');
     await expect(p.locator('#live')).toBeHidden();
     await expect(p.locator('#note')).toHaveText('Real decisions, real votes.');
     await expect(p.locator('#go')).toBeHidden();
-    await expect(p.locator('#qt')).toHaveText('What will VAR decide?');
-    await option(p, 0).click(); // Penalty
     await expect(p.locator('#qt')).toHaveText("What's the right call?");
+    await expect(p.locator('#you')).toHaveText('Tap to vote');
     await option(p, 0).click(); // Penalty
-    await expect(p.locator('#mh')).toHaveText('Your bets');
-    await expect(p.locator('#bal')).toHaveText('800');
+    await expect(option(p, 0)).toHaveAttribute('aria-pressed', 'true');
+    await expect(p.locator('#you')).toHaveText('You said Penalty. Tap the other to change your mind');
     await noSidewaysScroll(p);
   }
   await expect(tv.locator('#tst')).toHaveText('2 votes in');
@@ -63,25 +61,22 @@ test('one TV and three phones through a full round', async ({ browser }) => {
   await tv.locator('#tgo').click();
   await expect(tv.locator('#tsec')).toBeVisible();
   await expect(tv.locator('#sub')).toHaveText('2 votes');
-  await expect(a.locator('#st')).toHaveText('Bets close in');
+  await expect(a.locator('#st')).toHaveText('Voting closes in');
+  await expect(a.locator('#clock')).toBeVisible();
 
-  /* a late joiner bets big the other way */
+  /* a late joiner goes the other way, then phone B changes its mind and changes back */
   const c = await openPhone(browser, room);
-  await expect(c.locator('#st')).toHaveText('Bets close in');
-  await stake(c, 250);
-  await option(c, 1).click(); // No penalty
+  await expect(c.locator('#st')).toHaveText('Voting closes in');
   await option(c, 1).click(); // No penalty
   await expect(tv.locator('#sub')).toHaveText('3 votes');
-
-  /* phone A changes its mind on the first question */
-  await a.locator('#mine button[data-q="0"]').click();
-  await option(a, 1).click(); // No penalty
-  await expect(a.locator('#bal')).toHaveText('800');
-  await expect(c.locator('#mine button[data-q="0"] em')).toHaveText('67%agree');
-
-  /* "Fans say" counts people: two on Penalty with 200 points beat one on No penalty with 250 */
   await expect(tv.locator('#vote .line').nth(0)).toContainText('Penalty67%');
-  await expect(tv.locator('#vote .line').nth(1)).toContainText('No penalty33%');
+  await option(b, 1).click();
+  await expect(tv.locator('#vote .line').nth(1)).toContainText('No penalty67%');
+  await option(b, 0).click();
+  await expect(tv.locator('#vote .line').nth(0)).toContainText('Penalty67%');
+  await expect(tv.locator('#sub')).toHaveText('3 votes'); // still one vote each
+  await expect(c.locator('#fans')).toHaveText('3 fans have voted');
+  await expect(option(c, 0).locator('b')).toHaveText('67%');
 
   /* run the clock down, then let it close, decide and finish */
   await tv.clock.fastForward((roundSeconds(d) - 3) * 1000);
@@ -95,71 +90,63 @@ test('one TV and three phones through a full round', async ({ browser }) => {
   await expect(tv.locator('#tpb')).toHaveClass('dis');
   await expect(tv.locator('#verdict')).toHaveText('Fans say VAR got it wrong');
 
-  /* pooled odds, no cut. Question 1 pool is 100 v 350, question 2 is 200 v 250 */
-  for (const [p, net, bal, why] of [
-    [a, '+154', '1,154', 'points. You called both right'],      // 129 + 225 back on 200
-    [b, '+25', '1,025', 'points. You got one out of two'],      // 225 back on 200
-    [c, '−179', '821', 'points. You got one out of two'],       // 321 back on 500
+  /* each phone is told how its call compares with the fans and with VAR */
+  for (const [p, net, why] of [
+    [a, 'You’re with the fans', 'You said Penalty. VAR went the other way'],
+    [b, 'You’re with the fans', 'You said Penalty. VAR went the other way'],
+    [c, 'You went against the fans', 'You said No penalty. VAR agreed with you'],
   ] as const) {
     await expect(p.locator('#net')).toHaveText(net);
-    await expect(p.locator('#bal')).toHaveText(bal);
     await expect(p.locator('#why')).toHaveText(why);
     await expect(p.locator('#rd')).toHaveText('No penalty');
     await expect(p.locator('#rp')).toHaveText('Penalty');
     await expect(p.locator('#rs')).toHaveText('67%');
     await expect(p.locator('#next')).toBeHidden();
+    await expect(p.locator('#ask')).toBeHidden();
     await noSidewaysScroll(p);
   }
 
-  /* someone who joins after it's over sees the result and has no bet */
+  /* someone who joins after it's over sees the result and has no vote */
   const late = await openPhone(browser, room);
   await expect(late.locator('#rp')).toHaveText('Penalty');
-  await expect(late.locator('#why')).toHaveText("You didn't bet on this one");
+  await expect(late.locator('#net')).toHaveText('No vote from you');
 
-  /* next decision: phones follow and keep their points */
+  /* next decision: phones follow with a clean slate */
   await tv.locator('#tgo').click();
   for (const p of [a, late]) {
     await expect(p.locator('#top .cap')).toHaveText(DECISIONS[1].caption);
     await expect(p.locator('#st')).toHaveText('Voting is open');
+    await expect(p.locator('#you')).toHaveText('Tap to vote');
   }
-  await expect(a.locator('#bal')).toHaveText('1,154');
 });
 
-test('votes before the start can be changed until the check closes, not after', async ({ browser }) => {
+test('a vote can be changed until the check closes, not after', async ({ browser }) => {
   const tv = await openTv(await profile(browser, TV));
   const phone = await openPhone(browser, await roomOf(tv));
   await option(phone, 0).click();
-  await option(phone, 0).click();
   await expect(tv.locator('#tst')).toHaveText('1 vote in');
-
-  await phone.locator('#mine button[data-q="1"]').click(); // change it while still in ready
-  await stake(phone, 500);
-  await option(phone, 1).click();
-  await expect(phone.locator('#bal')).toHaveText('400');
-
+  await option(phone, 1).click(); // change it while still in ready
   await tv.locator('#tgo').click();
   await expect(tv.locator('#vote .line').nth(1)).toContainText('100%');
-  await phone.locator('#mine button[data-q="1"]').click(); // and again during the check
-  await option(phone, 0).click();
+  await option(phone, 0).click(); // and again during the check
   await expect(tv.locator('#vote .line').nth(0)).toContainText('100%');
 
   await tv.clock.fastForward(27_000);
-  await expect(phone.locator('#st')).toHaveText('Bets closed', { timeout: 10_000 });
-  await expect(phone.locator('#mine button[data-q="1"]')).toBeDisabled();
-  await expect(phone.locator('#ask')).toBeHidden();
+  await expect(phone.locator('#st')).toHaveText('Voting closed', { timeout: 10_000 });
+  await expect(option(phone, 1)).toBeDisabled();
+  await expect(phone.locator('#you')).toHaveText('You said Penalty');
+  await expect(option(phone, 0)).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('skipping a round refunds open bets', async ({ browser }) => {
+test("skipping to the next decision clears everyone's vote", async ({ browser }) => {
   const tv = await openTv(await profile(browser, TV));
   const phone = await openPhone(browser, await roomOf(tv));
-  await stake(phone, 500);
-  await option(phone, 0).click();
   await option(phone, 1).click();
-  await expect(phone.locator('#bal')).toHaveText('0');
   await expect(tv.locator('#tst')).toHaveText('1 vote in');
   await tv.locator('#tnext').click();
   await expect(phone.locator('#top .cap')).toHaveText(DECISIONS[1].caption);
-  await expect(phone.locator('#bal')).toHaveText('1,000');
+  await expect(phone.locator('#you')).toHaveText('Tap to vote');
+  await expect(option(phone, 1)).toHaveAttribute('aria-pressed', 'false');
   await expect(tv.locator('#tst')).toHaveText('Up next');
 });
 
@@ -262,13 +249,12 @@ test('the TV keeps its "Sound on" button in the control bar and shows no icon ov
   await expect(tv.locator('#ctl .snd')).toHaveText('Sound off');
 });
 
-test('all nine decisions play through solo at 360px, one question at a time', async ({ browser }) => {
+test('all nine decisions play through solo at 360px with one tap each', async ({ browser }) => {
   test.setTimeout(120_000);
   const page = await (await profile(browser)).newPage();
   await page.clock.install();
   await page.goto('/');
   await expect(page.locator('#tabs button')).toHaveCount(9);
-  let points = 1000;
 
   for (const [n, d] of DECISIONS.entries()) {
     /* ready */
@@ -280,41 +266,30 @@ test('all nine decisions play through solo at 360px, one question at a time', as
     await expect.poll(async () => (await yt(page)).video).toBe(d.youtubeId);
     await noSidewaysScroll(page);
 
-    /* check: one question at a time, then your bets */
+    /* check: the question, two options, a crowd arriving */
     await page.locator('#go').click();
     await expect(page.locator('#sec')).toHaveText(String(roundSeconds(d)));
-    await expect(page.locator('#qt')).toHaveText('What will VAR decide?');
     await expect(option(page, 0).locator('span')).toHaveText(d.options[0]);
     await expect(option(page, 1).locator('span')).toHaveText(d.options[1]);
-    await expect(page.locator('#mine')).toBeHidden();
+    await expect(page.locator('#fans')).toBeVisible();
     await noSidewaysScroll(page);
     await option(page, d.won).click();
-    await expect(page.locator('#qt')).toHaveText("What's the right call?");
-    await expect(page.locator('#mine')).toBeHidden();
-    await noSidewaysScroll(page);
-    await option(page, 0).click();
-    await expect(page.locator('#ask')).toBeHidden();
-    await expect(page.locator('#mine')).toBeVisible();
-    await expect(page.locator('#bal')).toHaveText((points - 200).toLocaleString('en-GB'));
+    await expect(page.locator('#you')).toHaveText(`You said ${d.options[d.won]}. Tap the other to change your mind`);
     await noSidewaysScroll(page);
 
     /* over */
     await page.clock.runFor((roundSeconds(d) + 1) * 1000);
-    await expect(page.locator('#st')).toHaveText('Bets closed');
+    await expect(page.locator('#st')).toHaveText('Voting closed');
     await page.waitForTimeout(200); // let the last count after voting closes come back
     await page.clock.runFor(7000);
     await expect(page.locator('#pay')).toBeVisible({ timeout: 15_000 }); // real time if the last count came back late
     await expect(page.locator('#rd')).toHaveText(d.options[d.won]);
     await expect(page.locator('#rp')).toHaveText(new RegExp(`^(${d.options[0]}|${d.options[1]})$`));
-    const net = +(await page.locator('#net').innerText()).replace('−', '-').replace(/[+,]/g, '');
-    expect(net).toBeGreaterThan(-200); // the bet on VAR's decision always wins something back
-    points += net;
-    await expect(page.locator('#bal')).toHaveText(points.toLocaleString('en-GB'));
+    await expect(page.locator('#why')).toHaveText(`You said ${d.options[d.won]}. VAR agreed with you`);
     await noSidewaysScroll(page);
     await page.locator('#next').click();
   }
   await expect(page.locator('#top .cap')).toHaveText(DECISIONS[0].caption); // wrapped round to the first
-  expect(await page.evaluate(() => localStorage.getItem('var-pts'))).toBe(String(points));
 });
 
 test('the TV runs a big simulated crowd by default and says so on every screen', async ({ browser }) => {

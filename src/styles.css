@@ -7,7 +7,7 @@ h1,h2,p{margin:0}h2{font-size:20px;font-weight:700;line-height:1.15}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .mark{font-weight:800;letter-spacing:-.03em;display:inline-block;transform:skewX(-10deg);line-height:1}
 #top{background:var(--shard),var(--v);color:#fff;padding:8px 16px 14px}
-header{display:flex;align-items:center;justify-content:space-between;min-height:40px;margin-bottom:6px}header h1{font-size:24px}header b{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+header{display:flex;align-items:center;justify-content:space-between;min-height:40px;margin-bottom:6px}header h1{font-size:24px}
 #live{font-weight:600;font-size:15px;margin-bottom:8px}
 .bug{display:flex;align-items:stretch;font-weight:700;font-size:15px;width:fit-content;background:#fff;color:var(--deep);border-radius:4px 4px 0 0;overflow:hidden}
 .bug span{padding:5px 9px}.bug .s{background:#1733d1;color:#fff;white-space:nowrap}.bug .t{font-weight:500}
@@ -22,18 +22,14 @@ main{padding:16px 16px 28px;display:grid;gap:18px}
 #sec{font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:var(--v)}#st{font-weight:600;font-size:18px;margin-left:auto}
 #wait{display:grid;gap:8px;font-size:18px}#wait h2{font-size:28px;font-weight:800}#ask{display:grid;gap:14px}#ask h2{font-size:28px;font-weight:800}
 #opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}#opts button{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;min-height:132px;padding:14px;border-radius:14px;text-align:left;color:var(--deep);line-height:1.1;background:var(--o1)}#opts button:first-child{background:var(--o0)}
-#opts span{font-size:21px;font-weight:700}#opts b{font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}#opts i{font-style:normal;font-weight:600;font-size:15px}#opts button[aria-pressed=true]{box-shadow:0 0 0 4px #fff,0 0 0 8px var(--deep)}
-#stakes{display:grid;grid-template-columns:auto repeat(4,1fr);gap:8px;align-items:center}#stakes span{font-weight:700;padding-right:4px}#stakes button{padding:0}#stakes button[aria-pressed=true]{background:var(--deep);color:#fff}
-#warn{font-weight:600}#warn:empty{display:none}
-#mine{display:grid;gap:10px}#mine h2{font-size:28px;font-weight:800}#mine button{display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;min-height:88px;padding:12px 16px;border-radius:14px;line-height:1.2}#mine button:disabled{cursor:default;color:var(--deep)}#mine small{font-size:15px;font-weight:500;display:block}#mine b{font-size:24px;font-weight:800;display:block}#mine em{font-style:normal;text-align:right;font-size:15px;font-weight:600}#mine em b{font-size:30px;font-variant-numeric:tabular-nums}
+#opts span{font-size:21px;font-weight:700}#opts b{font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}#opts button:disabled{cursor:default;color:var(--deep)}#you{font-weight:600;font-size:17px;min-height:1.35em}#opts button[aria-pressed=true]{box-shadow:0 0 0 4px #fff,0 0 0 8px var(--deep)}
 #res{margin:-16px -16px 0}#res div{padding:16px;background:var(--deep);color:#fff;display:grid;grid-template-columns:1fr auto;align-items:end}#res span{grid-column:1/-1;font-size:17px;font-weight:600}#res b{font-size:42px;font-weight:800;line-height:1.1;white-space:nowrap}#res .agree{background:var(--a);color:var(--deep)}#res .dis{background:var(--b);color:var(--deep)}#res .p{background:var(--soft);color:var(--deep)}
-#pay{text-align:center;display:grid;gap:4px}#net{font-size:72px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}#why{font-size:18px;font-weight:600}#next{background:var(--v);color:#fff;min-height:60px;font-size:20px;margin-top:16px}
+#pay{text-align:center;display:grid;gap:4px}#net{font-size:40px;font-weight:800;line-height:1.05}#why{font-size:18px;font-weight:600}#next{background:var(--v);color:#fff;min-height:60px;font-size:20px;margin-top:16px}
 #tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}#tabs button{padding:8px 4px;font-size:15px;min-height:58px;line-height:1.2}#tabs b,#tabs span{display:block}#tabs span{font-size:13px;font-weight:500}#tabs button[aria-pressed=true]{background:var(--v);color:#fff}
 #tvlink{background:var(--deep);color:#fff;justify-content:center;font-size:17px}#note{font-size:13px}
 /* ---------- movement: things arrive and change smoothly instead of snapping ---------- */
-@keyframes in{from{opacity:0;transform:translateY(8px)}}@keyframes q0{from{opacity:0;transform:translateX(-12px)}}@keyframes q1{from{opacity:0;transform:translateX(12px)}}@keyframes pulse{50%{opacity:.4}}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}@keyframes pulse{50%{opacity:.4}}
 main>section:not([hidden]),#pulse:not([hidden]){animation:in .28s ease both}
-#ask[data-q="0"] #qt,#ask[data-q="0"] #opts{animation:q0 .28s ease both}#ask[data-q="1"] #qt,#ask[data-q="1"] #opts{animation:q1 .28s ease both}
 button{transition:transform .08s ease,box-shadow .15s ease,background-color .15s ease}button:active{transform:scale(.97)}
 [data-phase=check] #var .mark,[data-phase=check] #row .mark{animation:pulse 1.4s ease-in-out infinite}
 #pulse{display:grid;gap:8px}#clock{height:6px;border-radius:3px;background:var(--soft);overflow:hidden}#clock i{display:block;height:100%;width:100%;background:var(--v);transition:width 1s linear}

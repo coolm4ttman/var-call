@@ -1,4 +1,4 @@
-/* POST /api/vote: a phone (or the solo player) places, changes or withdraws a bet */
+/* POST /api/vote: a fan votes, changes their mind or withdraws */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { body, getStore, readVote, reply } from './_store.js';
 

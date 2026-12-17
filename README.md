@@ -1,6 +1,6 @@
 # VAR Call
 
-Football fans vote on real, controversial VAR decisions while the clip plays. They bet points on two questions, "What will VAR decide?" and "What's the right call?", then see VAR's decision against what fans say.
+Football fans vote on real, controversial VAR decisions while the clip plays. Like Driver of the Day in F1: one question, "What's the right call?", one tap to vote, then VAR's decision against what fans say. No points and no betting.
 
 Live at https://var-call.vercel.app
 
@@ -28,7 +28,7 @@ To try the TV with phones on your own machine, open `/#tv` in one window and cop
 ## Test it
 
 ```bash
-npm test                      # unit tests: odds, payouts, refunds, vote counting. Also runs the real queries if .env.local has a ClickHouse
+npm test                      # unit tests: the rules, vote counting, the simulated crowd. Also runs the real queries if .env.local has a ClickHouse
 npx playwright install chromium   # once
 npm run test:e2e              # browser tests: a TV and phones through full rounds
 ```
@@ -40,7 +40,7 @@ The browser tests use a fake YouTube player, a local MQTT broker and votes kept 
 | File | What's in it |
 | --- | --- |
 | `src/decisions.ts` | The nine decisions |
-| `src/game.ts` | Phases, votes, odds, payouts. Pure functions, no DOM |
+| `src/game.ts` | Phases, the fan vote, the simulated crowd. Pure functions, no DOM |
 | `src/player.ts` | The YouTube clip player and the white VAR screen that covers it |
 | `src/link.ts` | How the TV's state reaches phones |
 | `src/votes.ts` | Sends votes and fetches the live count from the API |
@@ -54,17 +54,16 @@ The rules, briefly:
 
 - Phases go ready > check > shut > decide > over.
 - Phones can vote as soon as they join. "Start the check" on the TV only starts the countdown. Votes can be changed until it closes.
-- Odds are pooled with no cut: total points / points on that side. Stakes are 50, 100, 250 or 500. Everyone starts on 1,000 points and goes back to 1,000 if they drop below 50.
-- "Fans say" counts people, not points.
+- One vote per fan on "What's the right call?". "Fans say" is the option with most fans.
 - The TV is in charge and sends its state every 500ms. If two TV tabs are open in one browser, only the last used one sends.
 
 ## How the live data works
 
-Every vote is a row in the ClickHouse `votes` table. Changing a vote adds a row, and the latest row per person wins.
+Every vote is a row in the ClickHouse `fan_votes` table. Changing a vote adds a row, and the latest row per person wins.
 
 - Phones (and the solo player) post votes to `/api/vote`, and try again every 2s if one didn't get through.
-- Twice a second the TV (or the solo page) posts to `/api/tick`, which returns people and points per option from one ClickHouse query. The TV puts those numbers in the state it sends to phones.
-- The simulated crowd is generated inside ClickHouse: each tick can ask for a burst of voters, inserted with one `INSERT ... SELECT FROM numbers(n)`. Those rows are flagged `simulated = 1`, and the screens say when a simulated crowd is included.
+- Twice a second the TV (or the solo page) posts to `/api/tick`, which returns fans per option from one ClickHouse query. The TV puts those numbers in the state it sends to phones.
+- The simulated crowd is generated inside ClickHouse: each tick asks for a burst of up to 10,000 fans, inserted with one `INSERT ... SELECT FROM numbers(n)`. Fans surge in when the check starts and tail off, reaching tens of thousands per decision. The TV's "Test crowd" button turns it off. Those rows are flagged `simulated = 1`, and the screens say when a simulated crowd is included.
 - When the countdown ends the TV takes one last count, so votes that arrive after closing are stored but never counted.
 
 ## Add a decision
@@ -74,7 +73,7 @@ Add one entry to `DECISIONS` in `src/decisions.ts`. Every field is explained on 
 ```ts
 { id: 'saka', name: 'Saka', kind: 'Penalty', home: 'ARS', away: 'CHE', score: '1 - 1', minute: "74'",
   caption: 'Checking possible penalty - foul', what: 'Saka goes down under a challenge from Cucurella',
-  options: ['Penalty', 'No penalty'], won: 0, refLean: [.5, .65], pubLean: [.6, .8],
+  options: ['Penalty', 'No penalty'], won: 0, lean: [.6, .8],
   youtubeId: 'xxxxxxxxxxx', clip: [120, 141], review: null },
 ```
 
@@ -82,7 +81,7 @@ Add one entry to `DECISIONS` in `src/decisions.ts`. Every field is explained on 
 - `clip` is the start and end of the incident in seconds. End it before the decision is shown or announced.
 - `review` is the referee's announcement, if the video has one. It plays once the result is revealed.
 - `won` is the option VAR actually gave: 0 or 1.
-- `refLean` and `pubLean` only steer the simulated crowd.
+- `lean` only steers the simulated crowd: the share saying option 0 stays in that range.
 - No offside decisions.
 
 Then run `npm test` and watch the new clip in a real browser.
