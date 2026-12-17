@@ -70,8 +70,10 @@ export function createPhone(app: App): Screen {
     all<HTMLButtonElement>('#opts button').forEach((b, i) => {
       const share = i ? 100 - p : p;
       b.querySelector('span')!.textContent = d.options[i];
-      if (fans) tween(b.querySelector('b')!, share, n => n + '%'); else b.querySelector('b')!.textContent = '';
-      b.style.setProperty('--p', fans ? share + '%' : '0%');
+      /* the split stays hidden until this fan has voted, so it can't sway them */
+      const show = fans && mine != null;
+      if (show) tween(b.querySelector('b')!, share, n => n + '%'); else b.querySelector('b')!.textContent = '';
+      b.style.setProperty('--p', show ? share + '%' : '0%');
       b.setAttribute('aria-pressed', String(mine === i));
       b.disabled = !live;
     });

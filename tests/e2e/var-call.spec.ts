@@ -292,6 +292,8 @@ test('the TV runs a big simulated crowd by default', async ({ browser }) => {
   const fans = async () => +(await phone.locator('#fans b').innerText()).replace(/,/g, '');
   await expect.poll(fans, { timeout: 10_000 }).toBeGreaterThan(5000); // thousands within seconds
   await expect(phone.locator('#clock')).toBeVisible();
+  await expect(option(phone, 0).locator('b')).toHaveText(''); // no percentages until this fan has voted
+  await option(phone, 1).click();
   await expect(option(phone, 0).locator('b')).toHaveText(/^\d+%$/);
   await noSidewaysScroll(phone);
 
