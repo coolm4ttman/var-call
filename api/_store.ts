@@ -39,10 +39,14 @@ SELECT {room:String}, {round:String}, {decision:String}, question,
   [50, 100, 100, 250, 500][rand(2) % 5 + 1], 1
 FROM numbers({n:UInt32}) ARRAY JOIN [0, 1] AS question`;
 
+/** ClickHouse Cloud has several replicas: make a count see every vote already written, whichever replica answers */
+const FRESH = { select_sequential_consistency: '1' };
+
 function clickhouse(url: string, user: string, password: string, database: string): Store {
-  async function run(query: string, params: Record<string, string | number> = {}) {
+  async function run(query: string, params: Record<string, string | number> = {}, settings: Record<string, string> = {}) {
     const u = new URL(url);
     u.searchParams.set('database', database);
+    for (const [k, v] of Object.entries(settings)) u.searchParams.set(k, v);
     for (const [k, v] of Object.entries(params)) u.searchParams.set('param_' + k, String(v));
     const r = await fetch(u, { method: 'POST', body: query, headers: { 'X-ClickHouse-User': user, 'X-ClickHouse-Key': password } });
     const text = await r.text();
@@ -58,7 +62,7 @@ function clickhouse(url: string, user: string, password: string, database: strin
     async tally(room, round) {
       await table();
       const t = empty();
-      for (const line of (await run(TALLY, { room, round })).split('\n').filter(Boolean)) {
+      for (const line of (await run(TALLY, { room, round }, FRESH)).split('\n').filter(Boolean)) {
         const row = JSON.parse(line);
         t.heads[row.question][row.choice] = +row.heads;
         t.pool[row.question][row.choice] = +row.points;
