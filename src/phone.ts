@@ -1,7 +1,7 @@
 /* The phone screen: used solo with a simulated crowd, and by phones that joined a TV. One question at a time. */
 import { DECISIONS } from './decisions';
-import { QUESTIONS, STAKES, START_POINTS, carryOver, payout, percent, placeStake, potentialReturn, winner, type Bet } from './game';
-import { $, all, mem, num } from './dom';
+import { QUESTIONS, STAKES, START_POINTS, carryOver, payout, percent, placeStake, potentialReturn, roundSeconds, winner, type Bet } from './game';
+import { $, all, mem, num, tween } from './dom';
 import type { App, Screen } from './main';
 
 export function createPhone(app: App): Screen {
@@ -37,6 +37,7 @@ export function createPhone(app: App): Screen {
     pts = placed.pts;
     bets[k] = { i, v: placed.v };
     $('warn').textContent = '';
+    navigator.vibrate?.(12);
     send(k);
     q = bets[1 - k] ? 2 : 1 - k;
     draw();
@@ -80,12 +81,12 @@ export function createPhone(app: App): Screen {
     $('why').textContent = !staked ? "You didn't bet on this one"
       : placed === 1 ? (hit ? 'points. You called it right' : 'points. You called it wrong')
       : hit === 2 ? 'points. You called both right' : hit ? 'points. You got one out of two' : 'points. You called both wrong';
-    scrollTo(0, 0);
+    if (end) scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function draw() {
     const S = app.state, ph = S.phase, d = app.decision();
-    $('bal').textContent = num(pts);
+    tween($('bal'), pts);
     $('sec').textContent = String(S.left);
     all('#tabs button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === S.cur)));
     all('#stakes button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v! === stake)));
@@ -93,13 +94,23 @@ export function createPhone(app: App): Screen {
     const live = app.open(), shut = ph === 'shut';
     $('wait').hidden = app.host || !!S.r;
     $('ask').hidden = !live || q > 1;
+    $('ask').dataset.q = String(q); // changing this slides the next question in
+    /* the countdown bar and how many fans are in */
+    const fans = Math.max(S.heads[0][0] + S.heads[0][1], S.heads[1][0] + S.heads[1][1]);
+    $('pulse').hidden = !(live || shut);
+    $('clock').hidden = ph !== 'check';
+    $('clock').firstElementChild!.setAttribute('style', `width:${ph === 'check' ? (S.left / roundSeconds(d)) * 100 : 100}%`);
+    $('fans').hidden = !fans;
+    tween($('fans').querySelector('b')!, fans);
+    $('fans').querySelector('span')!.textContent = fans === 1 ? 'fan has voted' : 'fans have voted';
     $('mine').hidden = !(shut || (live && q > 1));
     if (live && q < 2) {
       $('qt').textContent = QUESTIONS[q];
       const mine = bets[q], any = S.heads[q][0] + S.heads[q][1], p = percent(S.heads[q]), v = Math.min(stake, pts + (mine ? mine.v : 0));
       all('#opts button').forEach((b, i) => {
         b.querySelector('span')!.textContent = d.options[i];
-        b.querySelector('b')!.textContent = any ? (i ? 100 - p : p) + '%' : '';
+        if (any) tween(b.querySelector('b')!, i ? 100 - p : p, n => n + '%'); else b.querySelector('b')!.textContent = '';
+        b.style.setProperty('--p', any ? (i ? 100 - p : p) + '%' : '0%');
         b.querySelector('i')!.textContent = v ? wins(v, potentialReturn(S.pool[q], i, v, false) - v) : 'No points left';
         b.setAttribute('aria-pressed', String(!!mine && mine.i === i));
       });

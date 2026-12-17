@@ -55,7 +55,7 @@ if (role === 'tv') mem('room', room);
 const app: App = {
   role, host, inClaude, room,
   state: emptyState(),
-  test: role === 'solo' || inClaude,
+  test: true, // a simulated crowd votes unless the TV turns it off. The screens always say when it is included
   decision: () => DECISIONS[app.state.cur],
   open: () => canVote(app.state.phase, role, !!app.state.r),
   cast, load, check, nextUp,
@@ -81,6 +81,7 @@ function build() {
 /** The phase changed: the same screens whether this page runs the round or follows the TV */
 function screen() {
   const ph = app.state.phase, d = app.decision(), end = ph === 'decide' || ph === 'over';
+  document.body.dataset.phase = ph;
   if (ph === 'ready') player.show(d.clip);
   else if (ph === 'check') player.show(d.clip, true);
   else if (ph === 'decide' && d.review) player.show(d.review, true);
@@ -93,12 +94,11 @@ function screen() {
 
 let lean: number[], timers: number[] = [], busy: Promise<void> | null = null;
 
-/** Fetch the live count from ClickHouse. bursts = how many bursts of simulated crowd to add first. */
-function tick(bursts = 0): Promise<void> {
+/** Fetch the live count from ClickHouse. crowd = add a burst of simulated fans first. */
+function tick(crowd = false): Promise<void> {
   if (busy) return busy;
   const d = app.decision(), round = app.state.r;
-  let n = 0;
-  if (app.test) for (let i = 0; i < bursts; i++) n += crowdBurst(lean, d);
+  const n = crowd && app.test ? crowdBurst(lean, d, 1 - app.state.left / roundSeconds(d)) : 0;
   busy = fetchTally({ room, round, decision: d.id, crowd: n ? { n, lean } : undefined })
     .then(t => { if (app.state.r === round) { Object.assign(app.state, t); view.draw(); } }, () => {})
     .finally(() => { busy = null; });
@@ -126,8 +126,8 @@ const later = (f: () => void, ms: number) => timers.push(window.setTimeout(f, ms
 function check() {
   const round = app.state.r, end = performance.now() + app.state.left * 1000;
   step('check');
-  tick(3);
-  timers.push(window.setInterval(() => { if (app.state.phase === 'check') tick(2); }, 500));
+  tick(true);
+  timers.push(window.setInterval(() => { if (app.state.phase === 'check') tick(true); }, 500));
   timers.push(window.setInterval(() => {
     const S = app.state;
     if (S.phase !== 'check') return;

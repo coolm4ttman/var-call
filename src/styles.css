@@ -30,6 +30,15 @@ main{padding:16px 16px 28px;display:grid;gap:18px}
 #pay{text-align:center;display:grid;gap:4px}#net{font-size:72px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}#why{font-size:18px;font-weight:600}#next{background:var(--v);color:#fff;min-height:60px;font-size:20px;margin-top:16px}
 #tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}#tabs button{padding:8px 4px;font-size:15px;min-height:58px;line-height:1.2}#tabs b,#tabs span{display:block}#tabs span{font-size:13px;font-weight:500}#tabs button[aria-pressed=true]{background:var(--v);color:#fff}
 #tvlink{background:var(--deep);color:#fff;justify-content:center;font-size:17px}#note{font-size:13px}
+/* ---------- movement: things arrive and change smoothly instead of snapping ---------- */
+@keyframes in{from{opacity:0;transform:translateY(8px)}}@keyframes q0{from{opacity:0;transform:translateX(-12px)}}@keyframes q1{from{opacity:0;transform:translateX(12px)}}@keyframes pulse{50%{opacity:.4}}
+main>section:not([hidden]),#pulse:not([hidden]){animation:in .28s ease both}
+#ask[data-q="0"] #qt,#ask[data-q="0"] #opts{animation:q0 .28s ease both}#ask[data-q="1"] #qt,#ask[data-q="1"] #opts{animation:q1 .28s ease both}
+button{transition:transform .08s ease,box-shadow .15s ease,background-color .15s ease}button:active{transform:scale(.97)}
+[data-phase=check] #var .mark,[data-phase=check] #row .mark{animation:pulse 1.4s ease-in-out infinite}
+#pulse{display:grid;gap:8px}#clock{height:6px;border-radius:3px;background:var(--soft);overflow:hidden}#clock i{display:block;height:100%;width:100%;background:var(--v);transition:width 1s linear}
+#fans{font-weight:600;font-size:15px}#fans b{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+#opts button{position:relative;overflow:hidden;padding-bottom:22px}#opts button::before,#opts button::after{content:"";position:absolute;left:0;bottom:0;height:8px;background:var(--deep)}#opts button::before{width:100%;opacity:.15}#opts button::after{width:var(--p,0%);transition:width .5s ease}
 /* ---------- the big screen ---------- */
 body.tv{max-width:none;height:100vh;overflow:hidden;background:#fff;font-size:min(1.15vw,2vh)}
 .tv #phone{display:none}body:not(.tv) #tv{display:none}

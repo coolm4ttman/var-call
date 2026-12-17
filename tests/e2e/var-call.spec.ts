@@ -13,11 +13,13 @@ async function profile(browser: Browser, viewport = PHONE) {
   await context.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   return context;
 }
-async function openTv(context: BrowserContext) {
+/** The TV adds a simulated crowd unless told not to. Most tests turn it off so the numbers are exact. */
+async function openTv(context: BrowserContext, crowd = false) {
   const page = await context.newPage();
   await page.clock.install();
   await page.goto('/#tv');
   await expect(page.locator('#qr svg')).toBeVisible();
+  if (!crowd) await page.locator('#tcrowd').click();
   return page;
 }
 const roomOf = (tv: Page) => tv.evaluate(() => localStorage.getItem('var-room'));
@@ -315,11 +317,24 @@ test('all nine decisions play through solo at 360px, one question at a time', as
   expect(await page.evaluate(() => localStorage.getItem('var-pts'))).toBe(String(points));
 });
 
-test('the TV labels a simulated crowd when one is added', async ({ browser }) => {
-  const tv = await openTv(await profile(browser, TV));
-  await expect(tv.locator('#foot')).toHaveText('');
-  await tv.locator('#tcrowd').click();
+test('the TV runs a big simulated crowd by default and says so on every screen', async ({ browser }) => {
+  const tv = await openTv(await profile(browser, TV), true);
+  await expect(tv.locator('#tcrowd')).toHaveAttribute('aria-pressed', 'true');
   await expect(tv.locator('#foot')).toHaveText('Includes a simulated test crowd');
   const phone = await openPhone(browser, await roomOf(tv));
   await expect(phone.locator('#note')).toHaveText('Real decisions. The crowd is simulated.');
+  await expect(phone.locator('#fans')).toBeHidden(); // nobody has voted yet
+
+  await tv.locator('#tgo').click();
+  const fans = async () => +(await phone.locator('#fans b').innerText()).replace(/,/g, '');
+  await expect.poll(fans, { timeout: 10_000 }).toBeGreaterThan(5000); // thousands within seconds
+  await expect(phone.locator('#clock')).toBeVisible();
+  await expect(option(phone, 0).locator('b')).toHaveText(/^\d+%$/);
+  await noSidewaysScroll(phone);
+
+  await tv.locator('#tcrowd').click(); // turned off: the label stays for this round, since its numbers still include the crowd
+  await expect(tv.locator('#foot')).toHaveText('Includes a simulated test crowd');
+  await tv.locator('#tnext').click();
+  await expect(tv.locator('#foot')).toHaveText('');
+  await expect(phone.locator('#note')).toHaveText('Real decisions, real votes.');
 });

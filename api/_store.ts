@@ -22,11 +22,19 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS votes
 (room String, round String, decision LowCardinality(String), question UInt8, voter String, choice Int8, stake UInt16, simulated UInt8, ts DateTime64(3) DEFAULT now64(3))
 ENGINE = MergeTree ORDER BY (room, round, question, voter, ts)`;
 
-/** Latest vote per voter, then people and points per option */
-const TALLY = `SELECT question, choice, count() AS heads, sum(stake) AS points FROM
-(SELECT question, voter, argMax(choice, ts) AS choice, argMax(stake, ts) AS stake FROM votes
- WHERE room = {room:String} AND round = {round:String} GROUP BY question, voter)
-WHERE choice IN (0, 1) GROUP BY question, choice FORMAT JSONEachRow`;
+/** People and points per option. Simulated votes never change, so they are simply counted;
+    for real votes the latest per voter wins. */
+const TALLY = `SELECT question, choice, sum(heads) AS heads, sum(points) AS points FROM
+(
+  SELECT question, choice, count() AS heads, sum(stake) AS points FROM votes
+  WHERE room = {room:String} AND round = {round:String} AND simulated = 1 GROUP BY question, choice
+  UNION ALL
+  SELECT question, choice, count() AS heads, sum(stake) AS points FROM
+  (SELECT question, voter, argMax(choice, ts) AS choice, argMax(stake, ts) AS stake FROM votes
+   WHERE room = {room:String} AND round = {round:String} AND simulated = 0 GROUP BY question, voter)
+  WHERE choice IN (0, 1) GROUP BY question, choice
+)
+GROUP BY question, choice FORMAT JSONEachRow`;
 
 const VOTE = `INSERT INTO votes (room, round, decision, question, voter, choice, stake, simulated)
 SELECT {room:String}, {round:String}, {decision:String}, {question:UInt8}, {voter:String}, {choice:Int8}, {stake:UInt16}, 0`;
@@ -124,11 +132,11 @@ export function readVote(m: any): Vote | null {
   return { room: m.room, round: m.round, decision: m.decision, question: m.k, voter: m.id, choice: set ? m.i : -1, stake: set ? Math.min(500, Math.max(1, +m.v || 1)) : 0 };
 }
 
-/** A crowd burst asked for by the host: at most 200 voters at a time */
+/** A crowd burst asked for by the host: at most 10,000 voters per question at a time */
 export function readCrowd(m: any): Crowd | null {
   const c = m?.crowd;
   if (!c || !okRound(m) || !Array.isArray(c.lean) || c.lean.length !== 2 || !c.lean.every((x: any) => Number.isFinite(x) && x >= 0 && x <= 1)) return null;
-  const n = Math.min(200, Math.max(0, Math.floor(+c.n || 0)));
+  const n = Math.min(10_000, Math.max(0, Math.floor(+c.n || 0)));
   return n ? { room: m.room, round: m.round, decision: m.decision, n, lean: c.lean } : null;
 }
 

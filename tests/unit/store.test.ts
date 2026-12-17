@@ -25,8 +25,8 @@ describe('votes coming in', () => {
 });
 
 describe('crowd bursts coming in', () => {
-  it('are capped at 200 voters', () => {
-    expect(readCrowd({ ...round, crowd: { n: 5000, lean: [.5, .5] } })!.n).toBe(200);
+  it('are capped at 10,000 voters', () => {
+    expect(readCrowd({ ...round, crowd: { n: 5_000_000, lean: [.5, .5] } })!.n).toBe(10_000);
   });
   it('are ignored when empty or malformed', () => {
     expect(readCrowd({ ...round })).toBeNull();

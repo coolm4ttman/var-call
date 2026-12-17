@@ -1,7 +1,7 @@
 /* The big screen: clip, QR code, live percentages, result */
 import qrcode from 'qrcode-generator';
 import { percent } from './game';
-import { $, all, num } from './dom';
+import { $, all, num, tween } from './dom';
 import type { App, Screen } from './main';
 
 export function createTv(app: App): Screen {
@@ -61,14 +61,15 @@ export function createTv(app: App): Screen {
 
   function draw() {
     const S = app.state, d = app.decision(), n = S.heads[1][0] + S.heads[1][1], p = percent(S.heads[1]);
-    const votes = `${num(n)} ${n === 1 ? 'vote' : 'votes'}`;
+    const count = (x: number) => `${num(x)} ${x === 1 ? 'vote' : 'votes'}`, votes = count(n);
     all('.line').forEach((l, k) => {
       const i = k % 2, v = n ? (i ? 100 - p : p) : 0; // two lines in the live vote, two in the result
       l.querySelector('span')!.textContent = d.options[i];
-      l.querySelector('b')!.textContent = v + '%';
+      tween(l.querySelector('b')!, v, x => x + '%');
       l.querySelector<HTMLElement>('.bar i')!.style.width = v + '%';
     });
-    $('sub').textContent = $('tsub').textContent = votes;
+    tween($('sub'), n, count);
+    tween($('tsub'), n, count);
     $('tsec').textContent = String(S.left);
     if (S.phase === 'ready') $('tst').textContent = n ? votes + ' in' : 'Up next';
     $('foot').textContent = S.t ? 'Includes a simulated test crowd' : '';

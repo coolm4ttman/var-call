@@ -132,19 +132,31 @@ describe('state from the TV', () => {
 });
 
 describe('simulated crowd', () => {
-  it('comes in bursts of 10 to 49 and stays within each decision\'s lean', () => {
+  it('stays within each decision\'s lean', () => {
     for (const d of DECISIONS) {
       const lean = startLean(d);
       for (let i = 0; i < 50; i++) {
-        const n = crowdBurst(lean, d);
-        expect(n).toBeGreaterThanOrEqual(10);
-        expect(n).toBeLessThan(50);
+        crowdBurst(lean, d, i / 50);
         expect(lean[0]).toBeGreaterThanOrEqual(d.refLean[0]);
         expect(lean[0]).toBeLessThanOrEqual(d.refLean[1]);
         expect(lean[1]).toBeGreaterThanOrEqual(d.pubLean[0]);
         expect(lean[1]).toBeLessThanOrEqual(d.pubLean[1]);
       }
     }
+  });
+  it('surges when the check starts and tails off', () => {
+    const d = DECISIONS[0], lean = startLean(d);
+    expect(crowdBurst(lean, d, 0, () => 0)).toBe(3600);
+    expect(crowdBurst(lean, d, 0, () => .999)).toBeLessThanOrEqual(9600);
+    expect(crowdBurst(lean, d, 1, () => 0)).toBeLessThan(620);
+    expect(crowdBurst(lean, d, .5, () => .5)).toBeLessThan(crowdBurst(lean, d, .1, () => .5));
+  });
+  it('adds up to tens of thousands of fans over a check', () => {
+    const d = DECISIONS[0], lean = startLean(d);
+    let fans = 0;
+    for (let tick = 0; tick < 60; tick++) fans += crowdBurst(lean, d, tick / 60);
+    expect(fans).toBeGreaterThan(40_000);
+    expect(fans).toBeLessThan(200_000);
   });
 });
 

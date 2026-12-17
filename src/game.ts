@@ -93,9 +93,11 @@ export function readState(m: any, decisions: number): State | null {
 /** Where the simulated crowd starts leaning for each question */
 export const startLean = (d: Decision, random = Math.random) => [d.refLean, d.pubLean].map(([a, b]) => a + random() * (b - a));
 
-/** One burst of the simulated crowd: 10 to 49 voters per question, with the lean drifting a little each time.
-    Returns how many; the votes themselves are generated in ClickHouse (see api/_store.ts). */
-export function crowdBurst(lean: number[], d: Decision, random = Math.random) {
+/** One burst of the simulated crowd. progress runs from 0 when the check starts to 1 when it closes:
+    fans pile in at the start (about six times the later rate) and it tails off, like a real reaction to a replay.
+    Returns how many voters to add to each question; the lean drifts a little each time.
+    The votes themselves are generated in ClickHouse (see api/_store.ts). */
+export function crowdBurst(lean: number[], d: Decision, progress = 1, random = Math.random) {
   [d.refLean, d.pubLean].forEach(([a, b], k) => { lean[k] = Math.max(a, Math.min(b, lean[k] + (random() - .5) * .05)); });
-  return (10 + random() * 40) | 0;
+  return Math.round((600 + random() * 1000) * (1 + 5 * Math.exp(-6 * progress)));
 }
