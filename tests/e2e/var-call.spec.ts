@@ -48,10 +48,8 @@ test('one TV and three phones through a full round', async ({ browser }) => {
     await expect(p.locator('#note')).toHaveText('Real decisions, real votes.');
     await expect(p.locator('#go')).toBeHidden();
     await expect(p.locator('#qt')).toHaveText("What's the right call?");
-    await expect(p.locator('#you')).toHaveText('Tap to vote');
     await option(p, 0).click(); // Penalty
     await expect(option(p, 0)).toHaveAttribute('aria-pressed', 'true');
-    await expect(p.locator('#you')).toHaveText('You said Penalty. Tap the other to change your mind');
     await noSidewaysScroll(p);
   }
   await expect(tv.locator('#tst')).toHaveText('2 votes in');
@@ -90,14 +88,9 @@ test('one TV and three phones through a full round', async ({ browser }) => {
   await expect(tv.locator('#tpb')).toHaveClass('dis');
   await expect(tv.locator('#verdict')).toHaveText('Fans say VAR got it wrong');
 
-  /* each phone is told how its call compares with the fans and with VAR */
-  for (const [p, net, why] of [
-    [a, 'You’re with the fans', 'You said Penalty. VAR went the other way'],
-    [b, 'You’re with the fans', 'You said Penalty. VAR went the other way'],
-    [c, 'You went against the fans', 'You said No penalty. VAR agreed with you'],
-  ] as const) {
+  /* each phone is told how its call compares with the fans */
+  for (const [p, net] of [[a, 'You’re with the fans'], [b, 'You’re with the fans'], [c, 'You went against the fans']] as const) {
     await expect(p.locator('#net')).toHaveText(net);
-    await expect(p.locator('#why')).toHaveText(why);
     await expect(p.locator('#rd')).toHaveText('No penalty');
     await expect(p.locator('#rp')).toHaveText('Penalty');
     await expect(p.locator('#rs')).toHaveText('67%');
@@ -116,7 +109,7 @@ test('one TV and three phones through a full round', async ({ browser }) => {
   for (const p of [a, late]) {
     await expect(p.locator('#top .cap')).toHaveText(DECISIONS[1].caption);
     await expect(p.locator('#st')).toHaveText('Voting is open');
-    await expect(p.locator('#you')).toHaveText('Tap to vote');
+    await expect(option(p, 0)).toHaveAttribute('aria-pressed', 'false');
   }
 });
 
@@ -134,7 +127,6 @@ test('a vote can be changed until the check closes, not after', async ({ browser
   await tv.clock.fastForward(27_000);
   await expect(phone.locator('#st')).toHaveText('Voting closed', { timeout: 10_000 });
   await expect(option(phone, 1)).toBeDisabled();
-  await expect(phone.locator('#you')).toHaveText('You said Penalty');
   await expect(option(phone, 0)).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -145,7 +137,6 @@ test("skipping to the next decision clears everyone's vote", async ({ browser })
   await expect(tv.locator('#tst')).toHaveText('1 vote in');
   await tv.locator('#tnext').click();
   await expect(phone.locator('#top .cap')).toHaveText(DECISIONS[1].caption);
-  await expect(phone.locator('#you')).toHaveText('Tap to vote');
   await expect(option(phone, 1)).toHaveAttribute('aria-pressed', 'false');
   await expect(tv.locator('#tst')).toHaveText('Up next');
 });
@@ -274,7 +265,7 @@ test('all nine decisions play through solo at 360px with one tap each', async ({
     await expect(page.locator('#fans')).toBeVisible();
     await noSidewaysScroll(page);
     await option(page, d.won).click();
-    await expect(page.locator('#you')).toHaveText(`You said ${d.options[d.won]}. Tap the other to change your mind`);
+    await expect(option(page, d.won)).toHaveAttribute('aria-pressed', 'true');
     await noSidewaysScroll(page);
 
     /* over */
@@ -285,7 +276,6 @@ test('all nine decisions play through solo at 360px with one tap each', async ({
     await expect(page.locator('#pay')).toBeVisible({ timeout: 15_000 }); // real time if the last count came back late
     await expect(page.locator('#rd')).toHaveText(d.options[d.won]);
     await expect(page.locator('#rp')).toHaveText(new RegExp(`^(${d.options[0]}|${d.options[1]})$`));
-    await expect(page.locator('#why')).toHaveText(`You said ${d.options[d.won]}. VAR agreed with you`);
     await noSidewaysScroll(page);
     await page.locator('#next').click();
   }

@@ -1,4 +1,4 @@
-# VAR Call
+# FANVAR
 
 Football fans vote on real, controversial VAR decisions while the clip plays. Like Driver of the Day in F1: one question, "What's the right call?", one tap to vote, then VAR's decision against what fans say. No points and no betting.
 

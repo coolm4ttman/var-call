@@ -48,9 +48,8 @@ export function createPhone(app: App): Screen {
     $('rp').textContent = ph !== 'over' ? 'Counting…' : novote ? 'No votes' : d.options[S.w!];
     $('rs').textContent = ph === 'over' && !novote ? share + '%' : '';
     $('next').hidden = !app.host;
-    /* how this fan's call compares with the other fans and with VAR */
+    /* how this fan's call compares with the other fans */
     $('net').textContent = mine == null ? 'No vote from you' : mine === S.w ? 'You’re with the fans' : 'You went against the fans';
-    $('why').textContent = mine == null ? 'Vote on the next one' : `You said ${d.options[mine]}. ${mine === d.won ? 'VAR agreed with you' : 'VAR went the other way'}`;
     if (end) scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -77,8 +76,6 @@ export function createPhone(app: App): Screen {
       b.setAttribute('aria-pressed', String(mine === i));
       b.disabled = !live;
     });
-    $('you').textContent = mine == null ? (live ? 'Tap to vote' : 'You didn’t vote')
-      : `You said ${d.options[mine]}` + (live ? '. Tap the other to change your mind' : '');
   }
 
   return { fresh, screen, draw, resend: () => { if (mine != null && sent !== mine) send(); } };
