@@ -13,12 +13,13 @@ async function profile(browser: Browser, viewport = PHONE) {
   await context.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   return context;
 }
-/** The TV adds a simulated crowd unless told not to. Most tests turn it off so the numbers are exact. */
-async function openTv(context: BrowserContext, crowd = false) {
+/** The TV runs itself and adds a simulated crowd unless told not to. Most tests turn both off so they control the round and the numbers are exact. */
+async function openTv(context: BrowserContext, crowd = false, auto = false) {
   const page = await context.newPage();
   await page.clock.install();
   await page.goto('/#tv');
   await expect(page.locator('#qr svg')).toBeVisible();
+  if (!auto) await page.locator('#tauto').click();
   if (!crowd) await page.locator('#tcrowd').click();
   return page;
 }
@@ -194,7 +195,7 @@ test('clips start early behind the VAR screen and loop before the end', async ({
   const d = DECISIONS[0];
   await expect(wipe(page)).not.toHaveClass('off');
   await page.waitForFunction(() => (window as any).__yt?.player?.state === 1);
-  expect((await yt(page)).time).toBeLessThan(d.clip[0] - 4); // started 5.2s early
+  expect((await yt(page)).time).toBeLessThan(d.clip[0]); // started a second early
   await expect(wipe(page)).toHaveClass('off', { timeout: 15_000 });
   expect((await yt(page)).time).toBeGreaterThanOrEqual(d.clip[0] - .3);
   expect(await yt(page)).toMatchObject({ muted: true, video: d.youtubeId });
@@ -202,7 +203,7 @@ test('clips start early behind the VAR screen and loop before the end', async ({
   await page.clock.runFor((d.clip[1] - d.clip[0] + 1) * 1000); // play to the end of the incident
   const after = await yt(page);
   expect(after.time).toBeLessThan(d.clip[1]); // it went back instead of running on to the end cards
-  expect(await page.evaluate(() => (window as any).__yt.seeks.at(-1))).toBeCloseTo(d.clip[0] - 5.2);
+  expect(await page.evaluate(() => (window as any).__yt.seeks.at(-1))).toBeCloseTo(d.clip[0] - 1);
 });
 
 test('the sound icon unmutes, and carries on muted if the browser pauses the video for it', async ({ browser }) => {
@@ -298,4 +299,25 @@ test('the TV runs a big simulated crowd by default and phones say so', async ({ 
   await tv.locator('#tcrowd').click(); // turned off: the phone's label stays for this round, since its numbers still include the crowd
   await tv.locator('#tnext').click();
   await expect(phone.locator('#note')).toHaveText('Real decisions, real votes.');
+});
+
+test('left alone, the TV runs itself: check, result, then the next decision', async ({ browser }) => {
+  const d = DECISIONS[0];
+  const tv = await openTv(await profile(browser, TV), false, true);
+  await expect(tv.locator('#tauto')).toHaveAttribute('aria-pressed', 'true');
+  const phone = await openPhone(browser, await roomOf(tv));
+  await option(phone, 0).click();
+  await expect(tv.locator('#tst')).toHaveText('1 vote in');
+
+  await tv.clock.fastForward(8500); // nobody presses anything
+  await expect(tv.locator('#tsec')).toBeVisible();
+  await expect(phone.locator('#st')).toHaveText('Voting closes in');
+
+  await tv.clock.fastForward((roundSeconds(d) - 3) * 1000);
+  await expect(tv.locator('#tbars')).toBeVisible({ timeout: 20_000 });
+  await expect(phone.locator('#net')).toHaveText('You’re with the fans');
+
+  await tv.clock.fastForward(14_500);
+  await expect(tv.locator('#L .cap')).toHaveText(DECISIONS[1].caption);
+  await expect(phone.locator('#top .cap')).toHaveText(DECISIONS[1].caption);
 });

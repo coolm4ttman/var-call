@@ -12,6 +12,7 @@ export function createTv(app: App): Screen {
   $('tgo').onclick = app.main;
   $('tnext').onclick = app.nextUp;
   $('tcrowd').onclick = app.toggleCrowd;
+  $('tauto').onclick = app.toggleAuto;
   $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
   addEventListener('keydown', e => {
     if ((e.target as HTMLElement).closest?.('button')) return;

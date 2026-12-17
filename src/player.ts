@@ -4,10 +4,11 @@ import { $, all } from './dom';
 
 declare const YT: any;
 
-/** Each clip starts this many seconds early, behind the white VAR screen, so YouTube's title and suggestions are never seen */
-const LEAD = 5.2;
-/** The VAR screen lifts after this much continuous play */
-const LIFT_MS = 4800;
+/** Each clip starts this many seconds early, behind the black FANVAR cover, so it is already moving when the cover lifts */
+const LEAD = 1;
+/** The cover lifts after this much continuous play. Short, so it only shows for an instant;
+    YouTube's title can be glimpsed as it lifts. Raise both numbers (5.2 and 4800 hid it completely) to hide that again. */
+const LIFT_MS = 500;
 /** Wait this long before loading another video, so skipping quickly only loads the last one */
 const LOAD_DELAY_MS = 250;
 /** If the VAR screen is still down after this long, load the video again */

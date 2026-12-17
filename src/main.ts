@@ -41,6 +41,9 @@ export interface App {
   nextUp(): void;
   /** The TV's main button: start the check, or move on when it's over */
   main(): void;
+  /** The TV runs round after round by itself unless this is turned off */
+  auto: boolean;
+  toggleAuto(): void;
   toggleCrowd(): void;
 }
 
@@ -59,6 +62,8 @@ const app: App = {
   decision: () => DECISIONS[app.state.cur],
   open: () => canVote(app.state.phase, role, !!app.state.r),
   cast, load, check, nextUp,
+  auto: role === 'tv',
+  toggleAuto() { app.auto = !app.auto; $('tauto').setAttribute('aria-pressed', String(app.auto)); if (app.auto) run(); },
   main: () => { if (app.state.phase === 'ready') check(); else if (app.state.phase === 'over') nextUp(); },
   toggleCrowd() { app.test = !app.test; $('tcrowd').setAttribute('aria-pressed', String(app.test)); push(); view.draw(); },
 };
@@ -113,18 +118,30 @@ function load(i: number) {
   lean = startLean(d);
   app.state = { ...emptyState(), r: rnd(8), cur: i, left: roundSeconds(d), t: app.test };
   mem('cur', i); build(); screen(); push();
+  run();
+}
+
+/** How long the TV shows a decision before its check starts, and how long it shows the result */
+const READY_MS = 8000, RESULT_MS = 14000;
+/** The TV runs itself like a broadcast: next decision, check, result, and round again */
+function run() {
+  const round = app.state.r, mine = () => app.auto && app.state.r === round;
+  if (app.state.phase === 'ready') later(() => { if (mine() && app.state.phase === 'ready') check(); }, READY_MS);
+  if (app.state.phase === 'over') later(() => { if (mine() && app.state.phase === 'over') nextUp(); }, RESULT_MS);
 }
 
 function step(ph: Phase) {
   app.state.phase = ph;
   if (ph === 'over') app.state.w = fansSay(app.state.heads);
   screen(); push();
+  if (ph === 'over') run();
 }
 
 const later = (f: () => void, ms: number) => timers.push(window.setTimeout(f, ms));
 
 /** Start the countdown. Votes made before this still count. */
 function check() {
+  if (app.state.phase !== 'ready') return;
   const round = app.state.r, end = performance.now() + app.state.left * 1000;
   step('check');
   tick(true);
