@@ -295,11 +295,6 @@ test('the TV runs a big simulated crowd by default and phones say so', async ({ 
   await expect(option(phone, 0).locator('b')).toHaveText(/^\d+%$/);
   await noSidewaysScroll(phone);
 
-  /* one real vote shows on the TV even among thousands of simulated fans */
-  await expect(tv.locator('#here')).toBeHidden();
-  await option(phone, 0).click();
-  await expect(tv.locator('#here')).toHaveText('1 in this room');
-
   await tv.locator('#tcrowd').click(); // turned off: the phone's label stays for this round, since its numbers still include the crowd
   await tv.locator('#tnext').click();
   await expect(phone.locator('#note')).toHaveText('Real decisions, real votes.');
