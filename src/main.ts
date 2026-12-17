@@ -1,9 +1,10 @@
 /* Works out which screen this is (solo phone, TV, or a phone that joined a TV), runs the round and wires everything together. */
 import './styles.css';
 import { DECISIONS, type Decision } from './decisions';
-import { acceptVote, canVote, crowd, emptyState, fansSay, readState, roundSeconds, startLean, tally, type Base, type Bet, type Phase, type Role, type State, type Votes } from './game';
+import { canVote, crowdBurst, emptyState, fansSay, readState, roundSeconds, startLean, type Bet, type Phase, type Role, type State } from './game';
 import { createPlayer } from './player';
 import { mqttLink, type Link } from './link';
+import { fetchTally, sendVote } from './votes';
 import { $, all, mem, rnd } from './dom';
 import { createTv } from './tv';
 import { createPhone } from './phone';
@@ -16,7 +17,7 @@ export interface Screen {
   screen(): void;
   /** Numbers changed: update them */
   draw(): void;
-  /** Send this player's votes again */
+  /** Send again any of this player's votes that didn't get through */
   resend(): void;
 }
 
@@ -33,8 +34,8 @@ export interface App {
   decision(): Decision;
   /** Can this page vote right now? */
   open(): boolean;
-  /** Record or withdraw this player's bet on question k */
-  cast(k: number, bet: Bet | null): void;
+  /** Record or withdraw this player's bet on question k. Resolves to false if it didn't get through. */
+  cast(k: number, bet: Bet | null): Promise<boolean>;
   load(i: number): void;
   check(): void;
   nextUp(): void;
@@ -90,19 +91,27 @@ function screen() {
 
 /* ---------- running a round (solo and TV) ---------- */
 
-let base: Base[], votes: Votes, lean: number[], timers: number[] = [];
+let lean: number[], timers: number[] = [], busy: Promise<void> | null = null;
 
-function count() { Object.assign(app.state, tally(base, votes)); }
+/** Fetch the live count from ClickHouse. bursts = how many bursts of simulated crowd to add first. */
+function tick(bursts = 0): Promise<void> {
+  if (busy) return busy;
+  const d = app.decision(), round = app.state.r;
+  let n = 0;
+  if (app.test) for (let i = 0; i < bursts; i++) n += crowdBurst(lean, d);
+  busy = fetchTally({ room, round, decision: d.id, crowd: n ? { n, lean } : undefined })
+    .then(t => { if (app.state.r === round) { Object.assign(app.state, t); view.draw(); } }, () => {})
+    .finally(() => { busy = null; });
+  return busy;
+}
 
 function load(i: number) {
   timers.forEach(t => { clearTimeout(t); clearInterval(t); }); timers = [];
   view.fresh();
   const d = DECISIONS[i];
-  base = [0, 1].map(() => ({ h: [0, 0], p: [0, 0] }));
-  votes = [{}, {}];
   lean = startLean(d);
   app.state = { ...emptyState(), r: rnd(8), cur: i, left: roundSeconds(d), t: app.test };
-  count(); mem('cur', i); build(); screen(); push();
+  mem('cur', i); build(); screen(); push();
 }
 
 function step(ph: Phase) {
@@ -115,25 +124,30 @@ const later = (f: () => void, ms: number) => timers.push(window.setTimeout(f, ms
 
 /** Start the countdown. Votes made before this still count. */
 function check() {
-  const d = app.decision(), end = performance.now() + app.state.left * 1000;
+  const round = app.state.r, end = performance.now() + app.state.left * 1000;
   step('check');
-  if (app.test) { for (let i = 0; i < 3; i++) crowd(base, lean, d); count(); view.draw(); }
+  tick(3);
+  timers.push(window.setInterval(() => { if (app.state.phase === 'check') tick(2); }, 500));
   timers.push(window.setInterval(() => {
     const S = app.state;
     if (S.phase !== 'check') return;
-    if (app.test) crowd(base, lean, d);
-    count();
     S.left = Math.max(0, Math.ceil((end - performance.now()) / 1000));
     view.draw();
-    if (!S.left) { step('shut'); later(() => { step('decide'); later(() => step('over'), 3500); }, 2200); }
+    if (S.left) return;
+    step('shut');
+    /* one last count once voting has closed, then the decision */
+    (busy ?? Promise.resolve()).then(() => tick()).then(() => {
+      if (app.state.r !== round) return;
+      push();
+      later(() => { step('decide'); later(() => step('over'), 3500); }, 2200);
+    });
   }, 250));
 }
 
 function nextUp() { load((app.state.cur + 1) % DECISIONS.length); }
 
 function cast(k: number, bet: Bet | null) {
-  if (role === 'phone') link?.send('vote', { id: me, r: app.state.r, k, i: bet ? bet.i : -1, v: bet ? bet.v : 0 });
-  else { if (bet) votes[k][me] = bet; else delete votes[k][me]; count(); }
+  return sendVote({ room, round: app.state.r, decision: app.decision().id, id: me, k, i: bet ? bet.i : -1, v: bet ? bet.v : 0 });
 }
 
 /* ---------- live link ---------- */
@@ -148,7 +162,7 @@ let link: Link | null = null, seen = 0, heard = 0;
 function push() {
   const S = app.state;
   S.t = app.test || (!!S.t && S.phase !== 'ready');
-  if (role === 'tv' && (mem('boss') || tab) === tab) link?.send('state', { ...S, n: Date.now() });
+  if (role === 'tv' && (mem('boss') || tab) === tab) link?.send({ ...S, n: Date.now() });
 }
 
 /** A phone hears the TV's state */
@@ -166,11 +180,10 @@ function onState(m: any) {
 function connect() {
   if (inClaude || role === 'solo') return;
   if (role === 'tv') {
-    link = mqttLink(room, 'vote', m => acceptVote(votes, app.state, m));
-    setInterval(() => { if (app.state.phase === 'ready') { count(); view.draw(); } push(); }, 500);
+    link = mqttLink(room);
+    setInterval(() => { if (app.state.phase === 'ready') tick(); push(); }, 500);
   } else {
-    link = mqttLink(room, 'state', onState);
-    setInterval(() => { if (app.open()) view.resend(); }, 2000);
+    link = mqttLink(room, onState);
     setInterval(() => {
       const ok = heard && performance.now() - heard < 4000;
       $('live').hidden = !!ok;
@@ -186,6 +199,7 @@ document.addEventListener('click', e => {
   if (b?.classList.contains('snd')) player.sound(b.getAttribute('aria-pressed') !== 'true');
 });
 addEventListener('hashchange', () => location.reload());
+if (role !== 'tv') setInterval(() => { if (app.open()) view.resend(); }, 2000);
 
 if (role === 'phone') { $('live').hidden = false; $('live').textContent = 'Looking for the big screen'; build(); screen(); }
 else load(DECISIONS[+mem('cur')!] ? +mem('cur')! : 0);

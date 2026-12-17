@@ -11,6 +11,9 @@ export function createPhone(app: App): Screen {
   let paid = [0, 0];
   /** which question is showing: 0, 1, or 2 for "Your bets" */
   let q = 0;
+  /** the bets the server has confirmed it has */
+  let sent: (Bet | null)[] = [null, null];
+  const send = (k: number) => { const b = bets[k]; app.cast(k, b).then(ok => { if (ok && bets[k] === b) sent[k] = b; }); };
 
   $('tabs').innerHTML = DECISIONS.map((d, i) => `<button data-t="${i}"><b>${d.name}</b><span>${d.kind}</span></button>`).join('');
   $('stakes').innerHTML = '<span>Stake</span>' + STAKES.map(v => `<button data-v="${v}">${v}</button>`).join('');
@@ -34,7 +37,7 @@ export function createPhone(app: App): Screen {
     pts = placed.pts;
     bets[k] = { i, v: placed.v };
     $('warn').textContent = '';
-    app.cast(k, bets[k]);
+    send(k);
     q = bets[1 - k] ? 2 : 1 - k;
     draw();
   }
@@ -50,7 +53,7 @@ export function createPhone(app: App): Screen {
 
   function fresh() {
     pts = carryOver(pts, bets, app.state.phase);
-    bets = [null, null]; paid = [0, 0]; q = 0;
+    bets = [null, null]; sent = [null, null]; paid = [0, 0]; q = 0;
   }
 
   function screen() {
@@ -113,5 +116,5 @@ export function createPhone(app: App): Screen {
     });
   }
 
-  return { fresh, screen, draw, resend: () => bets.forEach((b, k) => b && app.cast(k, b)) };
+  return { fresh, screen, draw, resend: () => bets.forEach((b, k) => b && sent[k] !== b && send(k)) };
 }

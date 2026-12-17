@@ -15,10 +15,6 @@ export const MIN_POINTS = 50;
 export type Pair = [number, number];
 /** One bet: the option picked and the points staked */
 export interface Bet { i: number; v: number }
-/** For each question, the live bets keyed by player id */
-export type Votes = [Record<string, Bet>, Record<string, Bet>];
-/** Simulated crowd totals for one question: heads and points */
-export interface Base { h: Pair; p: Pair }
 
 /** What the TV sends to phones. Short keys because it goes over the wire twice a second. */
 export interface State {
@@ -61,13 +57,6 @@ export function potentialReturn(pool: Pair, i: number, v: number, included: bool
   return v * (side ? total / side : 1);
 }
 
-/** Add real votes to the simulated crowd. Heads count people, pool counts points. */
-export function tally(base: Base[], votes: Votes) {
-  const heads = base.map((b, k) => { const h = [...b.h]; for (const x of Object.values(votes[k])) h[x.i]++; return h; }) as [Pair, Pair];
-  const pool = base.map((b, k) => { const p = [...b.p]; for (const x of Object.values(votes[k])) p[x.i] += x.v; return p; }) as [Pair, Pair];
-  return { heads, pool };
-}
-
 /** "Fans say" counts people, not points. Option 0 wins a tie. null if nobody voted. */
 export const fansSay = ([a, b]: Pair): number | null => (a + b ? (a >= b ? 0 : 1) : null);
 
@@ -91,16 +80,6 @@ export function placeStake(pts: number, old: Bet | null, stake: number) {
   return { v, pts: have - v };
 }
 
-/** A vote arriving at the TV from a phone. i of 0 or 1 sets it, anything else withdraws it. */
-export function acceptVote(votes: Votes, s: State, m: any) {
-  if (!m || m.r !== s.r || (s.phase !== 'check' && s.phase !== 'ready') || !/^[a-z0-9]{6,20}$/.test(m.id) || (m.k !== 0 && m.k !== 1)) return false;
-  if (m.i === 0 || m.i === 1) {
-    const v = Math.min(500, Math.max(1, +m.v || 1));
-    if (Object.keys(votes[m.k]).length < 5000 || votes[m.k][m.id]) votes[m.k][m.id] = { i: m.i, v };
-  } else delete votes[m.k][m.id];
-  return true;
-}
-
 const pair = (a: any) => Array.isArray(a) && a.length === 2 && a.every((p: any) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite));
 
 /** Check a state message from the TV before a phone trusts it. Returns a clean State or null. */
@@ -114,15 +93,9 @@ export function readState(m: any, decisions: number): State | null {
 /** Where the simulated crowd starts leaning for each question */
 export const startLean = (d: Decision, random = Math.random) => [d.refLean, d.pubLean].map(([a, b]) => a + random() * (b - a));
 
-/** Add one burst of 10 to 49 simulated voters to each question */
-export function crowd(base: Base[], lean: number[], d: Decision, random = Math.random) {
-  const n = (10 + random() * 40) | 0;
-  [d.refLean, d.pubLean].forEach(([a, b], k) => {
-    lean[k] = Math.max(a, Math.min(b, lean[k] + (random() - .5) * .05));
-    for (let j = 0; j < n; j++) {
-      const i = random() < lean[k] ? 0 : 1;
-      base[k].h[i]++;
-      base[k].p[i] += [50, 100, 100, 250, 500][(random() * 5) | 0];
-    }
-  });
+/** One burst of the simulated crowd: 10 to 49 voters per question, with the lean drifting a little each time.
+    Returns how many; the votes themselves are generated in ClickHouse (see api/_store.ts). */
+export function crowdBurst(lean: number[], d: Decision, random = Math.random) {
+  [d.refLean, d.pubLean].forEach(([a, b], k) => { lean[k] = Math.max(a, Math.min(b, lean[k] + (random() - .5) * .05)); });
+  return (10 + random() * 40) | 0;
 }

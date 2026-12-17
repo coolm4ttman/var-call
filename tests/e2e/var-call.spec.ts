@@ -293,7 +293,10 @@ test('all nine decisions play through solo at 360px, one question at a time', as
     await noSidewaysScroll(page);
 
     /* over */
-    await page.clock.runFor((roundSeconds(d) + 7) * 1000);
+    await page.clock.runFor((roundSeconds(d) + 1) * 1000);
+    await expect(page.locator('#st')).toHaveText('Bets closed');
+    await page.waitForResponse(r => r.url().includes('/api/tick')); // the last count after voting closes
+    await page.clock.runFor(7000);
     await expect(page.locator('#pay')).toBeVisible();
     await expect(page.locator('#rd')).toHaveText(d.options[d.won]);
     await expect(page.locator('#rp')).toHaveText(new RegExp(`^(${d.options[0]}|${d.options[1]})$`));

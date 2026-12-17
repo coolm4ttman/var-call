@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DECISIONS } from '../../src/decisions';
-import { acceptVote, canVote, carryOver, crowd, emptyState, fansSay, odds, payout, percent, placeStake, potentialReturn, readState, roundSeconds, startLean, tally, winner, type Base, type State, type Votes } from '../../src/game';
+import { canVote, carryOver, crowdBurst, emptyState, fansSay, odds, payout, percent, placeStake, potentialReturn, readState, roundSeconds, startLean, winner, type State } from '../../src/game';
 
-const noCrowd = (): Base[] => [{ h: [0, 0], p: [0, 0] }, { h: [0, 0], p: [0, 0] }];
 const state = (over: Partial<State> = {}): State => ({ ...emptyState(), r: 'round001', ...over });
 
 describe('odds', () => {
@@ -86,21 +85,9 @@ describe('refunds and resets', () => {
   });
 });
 
-describe('vote counting', () => {
-  it('counts people in heads and points in pool', () => {
-    const votes: Votes = [{ aaaaaa: { i: 0, v: 500 }, bbbbbb: { i: 1, v: 50 }, cccccc: { i: 1, v: 50 } }, { aaaaaa: { i: 0, v: 100 } }];
-    expect(tally(noCrowd(), votes)).toEqual({ heads: [[1, 2], [1, 0]], pool: [[500, 100], [100, 0]] });
-  });
-  it('adds real votes to the simulated crowd without changing it', () => {
-    const base: Base[] = [{ h: [10, 5], p: [1000, 500] }, { h: [0, 0], p: [0, 0] }];
-    expect(tally(base, [{ aaaaaa: { i: 1, v: 250 } }, {}]).heads[0]).toEqual([10, 6]);
-    expect(base[0].h).toEqual([10, 5]);
-  });
-  it('"Fans say" counts people, not points', () => {
-    const votes: Votes = [{}, { aaaaaa: { i: 0, v: 500 }, bbbbbb: { i: 1, v: 50 }, cccccc: { i: 1, v: 50 } }];
-    const { heads, pool } = tally(noCrowd(), votes);
-    expect(pool[1][0]).toBeGreaterThan(pool[1][1]);
-    expect(fansSay(heads[1])).toBe(1);
+describe('what fans say', () => {
+  it('counts people, not points', () => {
+    expect(fansSay([1, 2])).toBe(1);
   });
   it('gives a tie to option 0 and nothing when nobody voted', () => {
     expect(fansSay([2, 2])).toBe(0);
@@ -110,53 +97,6 @@ describe('vote counting', () => {
     expect(percent([2, 1])).toBe(67);
     expect(percent([0, 3])).toBe(0);
     expect(percent([0, 0])).toBe(50);
-  });
-});
-
-describe('votes from phones', () => {
-  const vote = (over = {}) => ({ id: 'phone00001', r: 'round001', k: 1, i: 0, v: 100, ...over });
-  it('count in ready as well as check', () => {
-    for (const phase of ['ready', 'check'] as const) {
-      const votes: Votes = [{}, {}];
-      expect(acceptVote(votes, state({ phase }), vote())).toBe(true);
-      expect(votes[1].phone00001).toEqual({ i: 0, v: 100 });
-    }
-  });
-  it('are ignored once voting has closed', () => {
-    for (const phase of ['shut', 'decide', 'over'] as const) {
-      const votes: Votes = [{}, {}];
-      expect(acceptVote(votes, state({ phase }), vote())).toBe(false);
-      expect(votes[1]).toEqual({});
-    }
-  });
-  it('can be changed: one vote per person per question', () => {
-    const votes: Votes = [{}, {}];
-    acceptVote(votes, state(), vote());
-    acceptVote(votes, state(), vote()); // the phone resends every 2s
-    acceptVote(votes, state(), vote({ i: 1, v: 250 }));
-    expect(tally(noCrowd(), votes)).toEqual({ heads: [[0, 0], [0, 1]], pool: [[0, 0], [0, 250]] });
-  });
-  it('can be withdrawn', () => {
-    const votes: Votes = [{}, {}];
-    acceptVote(votes, state(), vote());
-    acceptVote(votes, state(), vote({ i: -1, v: 0 }));
-    expect(votes[1]).toEqual({});
-  });
-  it('are ignored for another round, a bad id or a bad question', () => {
-    const votes: Votes = [{}, {}];
-    expect(acceptVote(votes, state(), vote({ r: 'oldround' }))).toBe(false);
-    expect(acceptVote(votes, state(), vote({ id: 'no' }))).toBe(false);
-    expect(acceptVote(votes, state(), vote({ id: '__proto__' }))).toBe(false);
-    expect(acceptVote(votes, state(), vote({ k: 2 }))).toBe(false);
-    expect(acceptVote(votes, state(), null)).toBe(false);
-    expect(votes).toEqual([{}, {}]);
-  });
-  it('have their stake held between 1 and 500', () => {
-    const votes: Votes = [{}, {}];
-    acceptVote(votes, state(), vote({ v: 999999 }));
-    acceptVote(votes, state(), vote({ id: 'phone00002', v: -5 }));
-    acceptVote(votes, state(), vote({ id: 'phone00003', v: 'lots' }));
-    expect(Object.values(votes[1]).map(b => b.v)).toEqual([500, 1, 1]);
   });
 });
 
@@ -192,18 +132,18 @@ describe('state from the TV', () => {
 });
 
 describe('simulated crowd', () => {
-  it('adds the same people to heads as bets to the pool, within each decision\'s lean', () => {
+  it('comes in bursts of 10 to 49 and stays within each decision\'s lean', () => {
     for (const d of DECISIONS) {
-      const base = noCrowd(), lean = startLean(d);
-      for (let i = 0; i < 20; i++) crowd(base, lean, d);
-      expect(lean[0]).toBeGreaterThanOrEqual(d.refLean[0]);
-      expect(lean[0]).toBeLessThanOrEqual(d.refLean[1]);
-      expect(lean[1]).toBeGreaterThanOrEqual(d.pubLean[0]);
-      expect(lean[1]).toBeLessThanOrEqual(d.pubLean[1]);
-      const people = base[0].h[0] + base[0].h[1];
-      expect(people).toBeGreaterThanOrEqual(200);
-      expect(base[1].h[0] + base[1].h[1]).toBe(people);
-      expect(base[0].p[0] + base[0].p[1]).toBeGreaterThanOrEqual(people * 50);
+      const lean = startLean(d);
+      for (let i = 0; i < 50; i++) {
+        const n = crowdBurst(lean, d);
+        expect(n).toBeGreaterThanOrEqual(10);
+        expect(n).toBeLessThan(50);
+        expect(lean[0]).toBeGreaterThanOrEqual(d.refLean[0]);
+        expect(lean[0]).toBeLessThanOrEqual(d.refLean[1]);
+        expect(lean[1]).toBeGreaterThanOrEqual(d.pubLean[0]);
+        expect(lean[1]).toBeLessThanOrEqual(d.pubLean[1]);
+      }
     }
   });
 });
