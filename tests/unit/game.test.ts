@@ -50,20 +50,33 @@ describe('state from the TV', () => {
 });
 
 describe('simulated crowd', () => {
-  it('starts and stays within each decision\'s lean', () => {
+  it('starts inside each decision\'s range and wanders no more than 20 points outside it', () => {
     for (const d of DECISIONS) {
       let lean = startLean(d);
+      expect(lean).toBeGreaterThanOrEqual(d.lean[0]);
+      expect(lean).toBeLessThanOrEqual(d.lean[1]);
       for (let i = 0; i < 200; i++) {
-        expect(lean).toBeGreaterThanOrEqual(d.lean[0]);
-        expect(lean).toBeLessThanOrEqual(d.lean[1]);
         lean = driftLean(lean, d);
+        expect(lean).toBeGreaterThanOrEqual(Math.max(.03, d.lean[0] - .2) - 1e-9);
+        expect(lean).toBeLessThanOrEqual(Math.min(.97, d.lean[1] + .2) + 1e-9);
       }
     }
   });
+  it('swings enough to move the percentages during a check', () => {
+    const d = DECISIONS[0];
+    let lean = startLean(d), a = 0, n = 0, low = 100, high = 0;
+    for (let tick = 0; tick < 60; tick++) {
+      lean = driftLean(lean, d);
+      const size = crowdSize(tick / 60);
+      a += size * lean; n += size;
+      if (tick > 3) { low = Math.min(low, (a / n) * 100); high = Math.max(high, (a / n) * 100); }
+    }
+    expect(high - low).toBeGreaterThan(2); // the shown share moves by more than two points
+  });
   it('surges when the check starts and tails off', () => {
-    expect(crowdSize(0, () => 0)).toBe(3600);
-    expect(crowdSize(0, () => .999)).toBeLessThanOrEqual(9600);
-    expect(crowdSize(1, () => 0)).toBeLessThan(620);
+    expect(crowdSize(0, () => 0)).toBe(2700);
+    expect(crowdSize(0, () => .999)).toBeLessThanOrEqual(5700);
+    expect(crowdSize(1, () => 0)).toBeLessThan(950);
     expect(crowdSize(.5, () => .5)).toBeLessThan(crowdSize(.1, () => .5));
   });
   it('adds up to tens of thousands of fans over a check', () => {

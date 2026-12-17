@@ -59,10 +59,15 @@ export function readState(m: any, decisions: number): State | null {
 /** Where the simulated crowd starts: the share saying option 0, somewhere in the decision's range */
 export const startLean = (d: Decision, random = Math.random) => d.lean[0] + random() * (d.lean[1] - d.lean[0]);
 
-/** The crowd's mood drifts a little with every burst, staying inside the decision's range */
-export const driftLean = (lean: number, d: Decision, random = Math.random) => Math.max(d.lean[0], Math.min(d.lean[1], lean + (random() - .5) * .05));
+/** The crowd's mood swings with every burst, so the percentages waver as votes come in instead of sitting still.
+    It wanders up to 20 points either side of the decision's range and is pulled gently back towards the middle of it. */
+export function driftLean(lean: number, d: Decision, random = Math.random) {
+  const mid = (d.lean[0] + d.lean[1]) / 2;
+  const next = lean + (random() - .5) * .4 + (mid - lean) * .15;
+  return Math.max(Math.max(.03, d.lean[0] - .2), Math.min(Math.min(.97, d.lean[1] + .2), next));
+}
 
 /** How many simulated fans vote in one burst. progress runs from 0 when the check starts to 1 when it closes:
-    fans pile in at the start (about six times the later rate) and it tails off, like a real reaction to a replay.
+    fans pile in at the start (three times the later rate) and it tails off, like a real reaction to a replay.
     The votes themselves are generated in ClickHouse (see api/_store.ts). */
-export const crowdSize = (progress: number, random = Math.random) => Math.round((600 + random() * 1000) * (1 + 5 * Math.exp(-6 * progress)));
+export const crowdSize = (progress: number, random = Math.random) => Math.round((900 + random() * 1000) * (1 + 2 * Math.exp(-4 * progress)));
