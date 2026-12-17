@@ -78,14 +78,18 @@ test('one TV and three phones through a full round', async ({ browser }) => {
   await expect(c.locator('#mine button[data-q="0"] em')).toHaveText('67%agree');
 
   /* "Fans say" counts people: two on Penalty with 200 points beat one on No penalty with 250 */
-  await expect(tv.locator('.line').nth(0)).toContainText('Penalty67%');
-  await expect(tv.locator('.line').nth(1)).toContainText('No penalty33%');
+  await expect(tv.locator('#vote .line').nth(0)).toContainText('Penalty67%');
+  await expect(tv.locator('#vote .line').nth(1)).toContainText('No penalty33%');
 
   /* run the clock down, then let it close, decide and finish */
   await tv.clock.fastForward((roundSeconds(d) - 3) * 1000);
-  await expect(tv.locator('#tp')).toHaveText('Penalty', { timeout: 20_000 });
+  await expect(tv.locator('#tbars')).toBeVisible({ timeout: 20_000 });
   await expect(tv.locator('#td')).toHaveText('No penalty');
-  await expect(tv.locator('#ts')).toHaveText('67%');
+  await expect(tv.locator('#tbars .line').nth(0)).toContainText('Penalty67%'); // the result uses the same bars as the live vote
+  await expect(tv.locator('#tbars .line').nth(1)).toContainText('No penalty33%');
+  await expect(tv.locator('#tbars .line').nth(1)).toHaveClass(/lost/);
+  await expect(tv.locator('#tbars .line').nth(0)).not.toHaveClass(/lost/);
+  await expect(tv.locator('#tsub')).toHaveText('3 votes');
   await expect(tv.locator('#tpb')).toHaveClass('dis');
   await expect(tv.locator('#verdict')).toHaveText('Fans say VAR got it wrong');
 
@@ -132,10 +136,10 @@ test('votes before the start can be changed until the check closes, not after', 
   await expect(phone.locator('#bal')).toHaveText('400');
 
   await tv.locator('#tgo').click();
-  await expect(tv.locator('.line').nth(1)).toContainText('100%');
+  await expect(tv.locator('#vote .line').nth(1)).toContainText('100%');
   await phone.locator('#mine button[data-q="1"]').click(); // and again during the check
   await option(phone, 0).click();
-  await expect(tv.locator('.line').nth(0)).toContainText('100%');
+  await expect(tv.locator('#vote .line').nth(0)).toContainText('100%');
 
   await tv.clock.fastForward(27_000);
   await expect(phone.locator('#st')).toHaveText('Bets closed', { timeout: 10_000 });

@@ -36,7 +36,7 @@ export function createTv(app: App): Screen {
 
   function screen() {
     const S = app.state, ph = S.phase, d = app.decision(), end = ph === 'decide' || ph === 'over';
-    const wrong = S.w != null && S.w !== d.won, share = S.w ? 100 - percent(S.heads[1]) : percent(S.heads[1]), novote = ph === 'over' && S.w == null;
+    const wrong = S.w != null && S.w !== d.won, novote = ph === 'over' && S.w == null, bars = ph === 'over' && !novote;
     document.body.classList.toggle('end', end);
     $(ph === 'ready' ? 'R' : 'base').append($('join'));
     $('join').hidden = end || ph === 'shut';
@@ -48,8 +48,11 @@ export function createTv(app: App): Screen {
     $('tres').hidden = !end;
     $('td').textContent = d.options[d.won];
     $('tpb').className = ph !== 'over' || novote ? 'p' : wrong ? 'dis' : 'agree';
-    $('tp').textContent = ph !== 'over' ? 'Counting…' : novote ? 'No votes' : d.options[S.w!];
-    $('ts').textContent = ph === 'over' && !novote ? share + '%' : '';
+    /* once it's over, what fans say is shown as the same bars as the live vote, with the losing side faded */
+    $('tp').textContent = ph !== 'over' ? 'Counting…' : 'No votes';
+    $('tp').hidden = bars;
+    $('tbars').hidden = $('tsub').hidden = !bars;
+    all('#tbars .line').forEach((l, i) => l.classList.toggle('lost', i !== S.w));
     $('verdict').textContent = ph !== 'over' || novote ? '' : wrong ? 'Fans say VAR got it wrong' : 'Fans back VAR';
     $('tgo').hidden = ph !== 'ready' && ph !== 'over';
     $('tgo').textContent = ph === 'over' ? 'Next decision' : 'Start the check';
@@ -59,13 +62,13 @@ export function createTv(app: App): Screen {
   function draw() {
     const S = app.state, d = app.decision(), n = S.heads[1][0] + S.heads[1][1], p = percent(S.heads[1]);
     const votes = `${num(n)} ${n === 1 ? 'vote' : 'votes'}`;
-    all('.line').forEach((l, i) => {
-      const v = n ? (i ? 100 - p : p) : 0;
+    all('.line').forEach((l, k) => {
+      const i = k % 2, v = n ? (i ? 100 - p : p) : 0; // two lines in the live vote, two in the result
       l.querySelector('span')!.textContent = d.options[i];
       l.querySelector('b')!.textContent = v + '%';
       l.querySelector<HTMLElement>('.bar i')!.style.width = v + '%';
     });
-    $('sub').textContent = votes;
+    $('sub').textContent = $('tsub').textContent = votes;
     $('tsec').textContent = String(S.left);
     if (S.phase === 'ready') $('tst').textContent = n ? votes + ' in' : 'Up next';
     $('foot').textContent = S.t ? 'Includes a simulated test crowd' : '';
