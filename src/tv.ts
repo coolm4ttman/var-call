@@ -1,6 +1,6 @@
 /* The big screen: clip, QR code, live percentages, result */
 import qrcode from 'qrcode-generator';
-import { percent } from './game';
+import { MAIN_ROOM, percent } from './game';
 import { $, all, num, tween } from './dom';
 import type { App, Screen } from './main';
 
@@ -30,7 +30,7 @@ export function createTv(app: App): Screen {
     $('qr').hidden = true; $('jh').textContent = 'Preview'; $('jp').textContent = 'Phones can join once this page is on your own link.';
   } else {
     const q = qrcode(0, 'M');
-    q.addData(location.href.split('#')[0] + '#room-' + app.room);
+    q.addData(location.href.split('#')[0] + (app.room === MAIN_ROOM ? '' : '#room-' + app.room));
     q.make();
     $('qr').innerHTML = q.createSvgTag({ scalable: true, margin: 0 });
   }

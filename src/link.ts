@@ -8,6 +8,9 @@ export interface Link {
 
 const post = (data: object) => fetch('/api/state', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
 
+/** What the room's TV is showing right now, or null if no TV is running it */
+export const roomState = (room: string): Promise<any> => post({ room }).then(r => r.json()).then(m => m.state ?? null, () => null);
+
 /** Join a room. Phones pass onState and are told the TV's state about twice a second. */
 export function apiLink(room: string, onState?: (state: any) => void): Link {
   if (onState) {
@@ -15,7 +18,7 @@ export function apiLink(room: string, onState?: (state: any) => void): Link {
     setInterval(() => {
       if (busy) return;
       busy = true;
-      post({ room }).then(r => r.json()).then(m => { if (m.state) onState(m.state); }).catch(() => {}).finally(() => { busy = false; });
+      roomState(room).then(m => { if (m) onState(m); }).finally(() => { busy = false; });
     }, 500);
   }
   let sending = false;

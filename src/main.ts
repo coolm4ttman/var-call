@@ -1,9 +1,9 @@
 /* Works out which screen this is (solo phone, TV, or a phone that joined a TV), runs the round and wires everything together. */
 import './styles.css';
 import { DECISIONS, type Decision } from './decisions';
-import { canVote, crowdSize, driftLean, emptyState, fansSay, readState, roundSeconds, startLean, type Phase, type Role, type State } from './game';
+import { MAIN_ROOM, canVote, crowdSize, driftLean, emptyState, fansSay, readState, roundSeconds, startLean, type Phase, type Role, type State } from './game';
 import { createPlayer } from './player';
-import { apiLink, type Link } from './link';
+import { apiLink, roomState, type Link } from './link';
 import { fetchTally, sendVote } from './votes';
 import { $, all, mem, rnd } from './dom';
 import { createTv } from './tv';
@@ -49,11 +49,12 @@ export interface App {
 
 const inClaude = /claude|anthropic/.test(location.hostname);
 const hash = location.hash.slice(1);
-const role: Role = hash === 'tv' ? 'tv' : /^room-[a-z0-9]{6}$/.test(hash) ? 'phone' : 'solo';
+/* #tv is the big screen, #solo plays alone, anything else is a phone following the TV.
+   #tv-abc123 and #room-abc123 use a separate room instead of the shared one. */
+const role: Role = /^tv(-[a-z0-9]{6})?$/.test(hash) ? 'tv' : hash === 'solo' ? 'solo' : 'phone';
 const host = role !== 'phone';
 const me = mem('id') || rnd(12); mem('id', me);
-const room = role === 'phone' ? hash.slice(5) : mem('room') || rnd(6);
-if (role === 'tv') mem('room', room);
+const room = /^(tv|room)-[a-z0-9]{6}$/.test(hash) ? hash.slice(-6) : role === 'solo' ? rnd(6) : MAIN_ROOM;
 
 const app: App = {
   role, host, inClaude, room,
@@ -141,7 +142,7 @@ const later = (f: () => void, ms: number) => timers.push(window.setTimeout(f, ms
 
 /** Start the countdown. Votes made before this still count. */
 function check() {
-  if (app.state.phase !== 'ready') return;
+  if (following || app.state.phase !== 'ready') return;
   const round = app.state.r, end = performance.now() + app.state.left * 1000;
   step('check');
   tick(true);
@@ -162,7 +163,7 @@ function check() {
   }, 250));
 }
 
-function nextUp() { load((app.state.cur + 1) % DECISIONS.length); }
+function nextUp() { if (!following) load((app.state.cur + 1) % DECISIONS.length); }
 
 function cast(i: number) {
   return sendVote({ room, round: app.state.r, decision: app.decision().id, id: me, i });
@@ -170,9 +171,10 @@ function cast(i: number) {
 
 /* ---------- live link ---------- */
 
-/* If two TV tabs are open in one browser, only the last used one sends */
-const tab = rnd(8), claim = () => mem('boss', tab);
-if (role === 'tv') { claim(); addEventListener('focus', claim); addEventListener('pointerdown', claim); }
+/* One TV leads a room. Any other TV opened on the same room follows it, showing exactly the same thing,
+   and takes over if the leader goes quiet. */
+const tab = rnd(8);
+let following = false;
 
 let link: Link | null = null, seen = 0, heard = 0;
 
@@ -180,11 +182,21 @@ let link: Link | null = null, seen = 0, heard = 0;
 function push() {
   const S = app.state;
   S.t = app.test || (!!S.t && S.phase !== 'ready');
-  if (role === 'tv' && (mem('boss') || tab) === tab) link?.send({ ...S, n: Date.now() });
+  if (role === 'tv' && !following) link?.send({ ...S, n: Date.now(), b: tab });
 }
 
-/** A phone hears the TV's state */
+/** Stop running the round and show what the leading TV shows */
+function follow() {
+  following = true; heard = performance.now();
+  timers.forEach(t => { clearTimeout(t); clearInterval(t); }); timers = [];
+}
+
+/** A phone (or a following TV) hears the leading TV's state */
 function onState(m: any) {
+  if (role === 'tv') {
+    if (m?.b === tab) return; // our own
+    if (!following) { if (m?.b < tab) follow(); else return; } // two leaders at once: one gives way
+  }
   const next = readState(m, DECISIONS.length);
   if (!(m?.n > seen) || !next) return;
   seen = m.n; heard = performance.now();
@@ -198,8 +210,12 @@ function onState(m: any) {
 function connect() {
   if (inClaude || role === 'solo') return;
   if (role === 'tv') {
-    link = apiLink(room);
-    setInterval(() => { if (app.state.phase === 'ready') tick(); push(); }, 500);
+    link = apiLink(room, onState);
+    setInterval(() => {
+      if (following) { if (performance.now() - heard > 5000) { following = false; load(app.state.cur); } return; } // the leader has gone: take over
+      if (app.state.phase === 'ready') tick();
+      push();
+    }, 500);
   } else {
     link = apiLink(room, onState);
     setInterval(() => {
@@ -219,6 +235,10 @@ document.addEventListener('click', e => {
 addEventListener('hashchange', () => location.reload());
 if (role !== 'tv') setInterval(() => { if (app.open()) view.resend(); }, 2000);
 
-if (role === 'phone') { $('live').hidden = false; $('live').textContent = 'Looking for the big screen'; build(); screen(); }
-else load(DECISIONS[+mem('cur')!] ? +mem('cur')! : 0);
-connect();
+const begin = () => { load(DECISIONS[+mem('cur')!] ? +mem('cur')! : 0); connect(); };
+if (role === 'phone') { $('live').hidden = false; $('live').textContent = 'Looking for the big screen'; build(); screen(); connect(); }
+else if (role === 'tv' && !inClaude) {
+  /* if another TV is already running this room, follow it */
+  build(); screen();
+  roomState(room).then(m => { if (m) { follow(); connect(); onState(m); } else begin(); });
+} else begin();

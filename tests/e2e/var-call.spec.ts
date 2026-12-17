@@ -14,16 +14,17 @@ async function profile(browser: Browser, viewport = PHONE) {
   return context;
 }
 /** The TV runs itself and adds a simulated crowd unless told not to. Most tests turn both off so they control the round and the numbers are exact. */
-async function openTv(context: BrowserContext, crowd = false, auto = false) {
+const newRoom = () => Math.random().toString(36).slice(2, 8).padEnd(6, 'a');
+async function openTv(context: BrowserContext, crowd = false, auto = false, room = newRoom()) {
   const page = await context.newPage();
   await page.clock.install();
-  await page.goto('/#tv');
+  await page.goto('/#tv-' + room);
   await expect(page.locator('#qr svg')).toBeVisible();
   if (!auto) await page.locator('#tauto').click();
   if (!crowd) await page.locator('#tcrowd').click();
   return page;
 }
-const roomOf = (tv: Page) => tv.evaluate(() => localStorage.getItem('var-room'));
+const roomOf = (tv: Page) => tv.evaluate(() => location.hash.slice(4));
 async function openPhone(browser: Browser, room: string | null) {
   const page = await (await profile(browser)).newPage();
   await page.goto('/#room-' + room);
@@ -140,23 +141,24 @@ test("skipping to the next decision clears everyone's vote", async ({ browser })
   await expect(tv.locator('#tst')).toHaveText('Up next');
 });
 
-test('with two TV tabs in one browser, only the last used one sends', async ({ browser }) => {
-  const context = await profile(browser, TV);
-  const first = await openTv(context), second = await openTv(context);
-  const phone = await openPhone(browser, await roomOf(first));
+test('a second TV on the same room mirrors the first, and takes over if the first goes away', async ({ browser }) => {
+  const first = await openTv(await profile(browser, TV)), room = await roomOf(first);
+  const phone = await openPhone(browser, room);
   const cap = phone.locator('#top .cap');
   await expect(phone.locator('#st')).toHaveText('Voting is open');
+  const second = await openTv(await profile(browser, TV), false, false, room);
 
-  await second.locator('#tnext').click(); // second tab was used last: it is in charge, now on decision 2
-  await expect(cap).toHaveText(DECISIONS[1].caption);
-  await phone.waitForTimeout(1500); // the first tab still shows decision 1 but must stay quiet
-  await expect(cap).toHaveText(DECISIONS[1].caption);
-
-  await first.locator('#tnext').click(); // using the first tab hands it control
-  await first.locator('#tnext').click();
-  await expect(cap).toHaveText(DECISIONS[2].caption);
+  await second.locator('#tnext').click(); // the second TV is only a mirror: its buttons do nothing
   await phone.waitForTimeout(1500);
-  await expect(cap).toHaveText(DECISIONS[2].caption);
+  await expect(cap).toHaveText(DECISIONS[0].caption);
+
+  await first.locator('#tnext').click(); // the first TV leads, and the second shows the same
+  await expect(cap).toHaveText(DECISIONS[1].caption);
+  await expect(second.locator('#L .cap')).toHaveText(DECISIONS[1].caption);
+
+  await first.close(); // the leader goes away: the second takes over where it was
+  await expect(phone.locator('#live')).toBeHidden({ timeout: 20_000 });
+  await expect(async () => { await second.locator('#tnext').click(); await expect(cap).toHaveText(DECISIONS[2].caption, { timeout: 2000 }); }).toPass({ timeout: 25_000 });
 });
 
 test('skipping quickly never leaves a clip stuck', async ({ browser }) => {
@@ -190,7 +192,7 @@ test('a clip that never starts is loaded again after 11 seconds', async ({ brows
 test('clips start early behind the VAR screen and loop before the end', async ({ browser }) => {
   const page = await (await profile(browser)).newPage();
   await page.clock.install();
-  await page.goto('/');
+  await page.goto('/#solo');
   const d = DECISIONS[0];
   await expect(wipe(page)).not.toHaveClass('off');
   await page.waitForFunction(() => (window as any).__yt?.player?.state === 1);
@@ -207,7 +209,7 @@ test('clips start early behind the VAR screen and loop before the end', async ({
 
 test('the sound icon unmutes, and carries on muted if the browser pauses the video for it', async ({ browser }) => {
   const page = await (await profile(browser)).newPage();
-  await page.goto('/');
+  await page.goto('/#solo');
   const sound = page.locator('#mute');
   await expect(wipe(page)).toHaveClass('off', { timeout: 15_000 });
   await expect(sound).toHaveAttribute('aria-label', 'Sound on');
@@ -243,7 +245,7 @@ test('all nine decisions play through solo at 360px with one tap each', async ({
   test.setTimeout(120_000);
   const page = await (await profile(browser)).newPage();
   await page.clock.install();
-  await page.goto('/');
+  await page.goto('/#solo');
   await expect(page.locator('#tabs button')).toHaveCount(9);
 
   for (const [n, d] of DECISIONS.entries()) {

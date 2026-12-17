@@ -30,7 +30,7 @@ const STATE_SCHEMA = `CREATE TABLE IF NOT EXISTS room_state
 (room String, state String, ts DateTime64(3) DEFAULT now64(3))
 ENGINE = MergeTree ORDER BY (room, ts) TTL toDateTime(ts) + INTERVAL 1 HOUR`;
 const SET_STATE = `INSERT INTO room_state (room, state) SELECT {room:String}, {state:String}`;
-const GET_STATE = `SELECT state FROM room_state WHERE room = {room:String} AND ts > now64(3) - INTERVAL 15 SECOND ORDER BY ts DESC LIMIT 1 FORMAT JSONEachRow`;
+const GET_STATE = `SELECT state FROM room_state WHERE room = {room:String} AND ts > now64(3) - INTERVAL 4 SECOND ORDER BY ts DESC LIMIT 1 FORMAT JSONEachRow`;
 
 /** Fans per option. Simulated votes never change, so they are simply counted; for real fans the latest vote wins. */
 const TALLY = `SELECT choice, sum(fans) AS fans, sum(real) AS real FROM
@@ -98,7 +98,7 @@ function clickhouse(url: string, user: string, password: string, database: strin
 /* ---------- in memory, same behaviour ---------- */
 
 export function memory(random = Math.random): Store {
-  const rounds = new Map<string, { votes: Map<string, number>; sim: Pair }>(), states = new Map<string, string>();
+  const rounds = new Map<string, { votes: Map<string, number>; sim: Pair }>(), states = new Map<string, { state: string; at: number }>();
   const get = (room: string, round: string) => {
     const key = room + '/' + round;
     if (!rounds.has(key)) rounds.set(key, { votes: new Map(), sim: [0, 0] });
@@ -114,8 +114,8 @@ export function memory(random = Math.random): Store {
       votes.forEach(choice => { if (choice === 0 || choice === 1) { heads[choice]++; here++; } });
       return { heads, here };
     },
-    async setState(room, state) { states.set(room, state); },
-    async getState(room) { return states.get(room) ?? null; },
+    async setState(room, state) { states.set(room, { state, at: Date.now() }); },
+    async getState(room) { const s = states.get(room); return s && Date.now() - s.at < 4000 ? s.state : null; },
   };
 }
 

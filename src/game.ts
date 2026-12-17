@@ -5,6 +5,9 @@ export type Phase = 'ready' | 'check' | 'shut' | 'decide' | 'over';
 export const PHASES: Phase[] = ['ready', 'check', 'shut', 'decide', 'over'];
 export type Role = 'solo' | 'tv' | 'phone';
 
+/** Everyone is in this one room unless the address names another, so every phone matches the TV */
+export const MAIN_ROOM = 'fanvar';
+
 /** The one question fans vote on */
 export const QUESTION = "What's the right call?";
 

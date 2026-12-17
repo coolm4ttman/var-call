@@ -55,7 +55,7 @@ The rules, briefly:
 - Phases go ready > check > shut > decide > over.
 - Phones can vote as soon as they join. "Start the check" on the TV only starts the countdown. Votes can be changed until it closes.
 - One vote per fan on "What's the right call?". "Fans say" is the option with most fans.
-- The TV is in charge and sends its state every 500ms. If two TV tabs are open in one browser, only the last used one sends.
+- The TV is in charge and sends its state every 500ms. Everyone is in one shared session: `/#tv` is the big screen and any other address is a phone following it. A second TV on the same session mirrors the first and takes over if it goes away. `/#solo` plays alone.
 
 ## How the live data works
 
