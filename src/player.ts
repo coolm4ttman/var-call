@@ -43,7 +43,11 @@ export function createPlayer(blocked: boolean, currentId: () => string): Player 
 
   function sound(on: boolean) {
     if (pready) on ? P.unMute() : P.mute();
-    all('.snd').forEach(b => { b.textContent = on ? 'Sound off' : 'Sound on'; b.setAttribute('aria-pressed', String(on)); });
+    all('.snd').forEach(b => {
+      const label = on ? 'Sound off' : 'Sound on';
+      if (b.id === 'mute') b.setAttribute('aria-label', label); else b.textContent = label; // the phone's button is an icon
+      b.setAttribute('aria-pressed', String(on));
+    });
   }
 
   function show(s: [number, number], again?: boolean) {

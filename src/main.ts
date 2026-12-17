@@ -75,7 +75,6 @@ function build() {
   all('.cap').forEach(e => e.textContent = d.caption);
   $('what').textContent = d.what;
   $('yt').textContent = inClaude ? 'The clip plays here on your live link' : location.protocol === 'file:' ? 'Open this from your live link to play the clip' : 'The clip could not load';
-  $<HTMLAnchorElement>('src').href = `https://www.youtube.com/watch?v=${d.youtubeId}&t=${d.clip[0]}s`;
 }
 
 /** The phase changed: the same screens whether this page runs the round or follows the TV */

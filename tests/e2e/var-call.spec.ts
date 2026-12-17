@@ -222,24 +222,38 @@ test('clips start early behind the VAR screen and loop before the end', async ({
   expect(await page.evaluate(() => (window as any).__yt.seeks.at(-1))).toBeCloseTo(d.clip[0] - 5.2);
 });
 
-test('"Sound on" unmutes, and carries on muted if the browser pauses the video for it', async ({ browser }) => {
+test('the sound icon unmutes, and carries on muted if the browser pauses the video for it', async ({ browser }) => {
   const page = await (await profile(browser)).newPage();
   await page.goto('/');
-  const sound = page.locator('#links .snd');
+  const sound = page.locator('#mute');
   await expect(wipe(page)).toHaveClass('off', { timeout: 15_000 });
-  await expect(sound).toHaveText('Sound on');
+  await expect(sound).toHaveAttribute('aria-label', 'Sound on');
+  await expect(sound.locator('.off')).toBeVisible(); // crossed-out speaker while muted
+  const box = (await sound.boundingBox())!, shot = (await page.locator('#shot').boundingBox())!;
+  expect(box.x - shot.x).toBeLessThan(16); // bottom left, over the video
+  expect(shot.y + shot.height - box.y - box.height).toBeLessThan(16);
+  await expect(page.locator('#links')).toHaveCount(0);
 
   await sound.click();
-  await expect(sound).toHaveText('Sound off');
+  await expect(sound).toHaveAttribute('aria-label', 'Sound off');
+  await expect(sound.locator('.on')).toBeVisible();
+  await expect(sound.locator('.off')).toBeHidden();
   await page.waitForTimeout(1500);
   expect(await yt(page)).toMatchObject({ muted: false, state: 1 });
   await sound.click();
-  await expect(sound).toHaveText('Sound on');
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
 
   await page.evaluate(() => { (window as any).__ytPauseOnUnmute = true; });
   await sound.click();
-  await expect(sound).toHaveText('Sound on', { timeout: 5000 }); // gave up on sound
+  await expect(sound).toHaveAttribute('aria-pressed', 'false', { timeout: 5000 }); // gave up on sound
   await expect.poll(() => yt(page)).toMatchObject({ muted: true, state: 1 }); // and kept playing
+});
+
+test('the TV keeps its "Sound on" button in the control bar and shows no icon over the clip', async ({ browser }) => {
+  const tv = await openTv(await profile(browser, TV));
+  await expect(tv.locator('#mute')).toBeHidden();
+  await tv.locator('#ctl .snd').click();
+  await expect(tv.locator('#ctl .snd')).toHaveText('Sound off');
 });
 
 test('all nine decisions play through solo at 360px, one question at a time', async ({ browser }) => {
@@ -255,7 +269,6 @@ test('all nine decisions play through solo at 360px, one question at a time', as
     await expect(page.locator('#top .cap')).toHaveText(d.caption);
     await expect(page.locator('#top .bug')).toHaveText(d.home + d.score + d.away + d.minute);
     await expect(page.locator(`#tabs button[data-t="${n}"]`)).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#src')).toHaveAttribute('href', `https://www.youtube.com/watch?v=${d.youtubeId}&t=${d.clip[0]}s`);
     await expect(page.locator('#note')).toHaveText('Real decisions. The crowd is simulated.');
     await expect(page.locator('#ask')).toBeHidden();
     await expect.poll(async () => (await yt(page)).video).toBe(d.youtubeId);
