@@ -10,6 +10,6 @@ export default defineConfig({
   use: { baseURL: 'http://localhost:5199' },
   webServer: [
     { command: 'node tests/e2e/broker.mjs', port: 18830, env: { BROKER_PORT: '18830' }, reuseExistingServer: false },
-    { command: 'npx vite --port 5199 --strictPort --bypass-lock', port: 5199, env: { VITE_BROKERS: 'ws://localhost:18830', VAR_STORE: 'memory' }, reuseExistingServer: false },
+    { command: 'npx vite --port 5199 --strictPort --bypass-lock', port: 5199, env: { VITE_BROKERS: 'ws://localhost:18830', VAR_STORE: process.env.VAR_STORE ?? 'memory' }, reuseExistingServer: false },
   ],
 });

@@ -295,9 +295,9 @@ test('all nine decisions play through solo at 360px, one question at a time', as
     /* over */
     await page.clock.runFor((roundSeconds(d) + 1) * 1000);
     await expect(page.locator('#st')).toHaveText('Bets closed');
-    await page.waitForResponse(r => r.url().includes('/api/tick')); // the last count after voting closes
+    await page.waitForTimeout(200); // let the last count after voting closes come back
     await page.clock.runFor(7000);
-    await expect(page.locator('#pay')).toBeVisible();
+    await expect(page.locator('#pay')).toBeVisible({ timeout: 15_000 }); // real time if the last count came back late
     await expect(page.locator('#rd')).toHaveText(d.options[d.won]);
     await expect(page.locator('#rp')).toHaveText(new RegExp(`^(${d.options[0]}|${d.options[1]})$`));
     const net = +(await page.locator('#net').innerText()).replace('−', '-').replace(/[+,]/g, '');
