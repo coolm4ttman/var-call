@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VAR call</title>
+<meta name="claude:search" content="Live voting on real Premier League VAR decisions, like F1's Driver of the Day. Fans watch the clip on their phones, bet points on what VAR will decide and vote on the right call, while a big TV screen styled like a VAR check shows the percentages moving live, then the decision against the public's verdict. Violet and white.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&display=swap">
+</head><body>
+<div id="phone">
+<div id="top"><header><h1 class="mark">VAR call</h1><p><b id="bal">1,000</b> points</p></header><p id="live" aria-live="polite" hidden></p>
+<div class="bug"></div><div class="cap"></div><div id="home"><div id="shot"><div id="none"><p id="what"></p><p id="yt" hidden></p></div><div id="wipe" aria-hidden="true"><span class="mark">VAR</span></div></div></div>
+<div id="links"><a id="src" target="_blank" rel="noopener">Clip: Sky Sports</a><button class="snd" aria-pressed="false">Sound on</button></div></div>
+<main>
+<section id="var"><span class="mark" aria-hidden="true">VAR</span><button id="go">Start the check</button><p id="st" aria-live="polite" hidden></p><span id="sec" hidden></span></section>
+<section id="wait" hidden><h2>Connecting to the TV</h2><p>Keep the TV screen open on your laptop or TV. Your choices show here as soon as it connects.</p></section>
+<section id="ask" hidden><h2 id="qt"></h2><div id="opts"><button data-i="0"><span></span><b></b><i></i></button><button data-i="1"><span></span><b></b><i></i></button></div><div id="stakes"></div><p id="warn" aria-live="polite"></p></section>
+<section id="mine" hidden><h2 id="mh">Your bets</h2><button data-q="0"><span><small></small><b></b><small></small></span><em></em></button><button data-q="1"><span><small></small><b></b><small></small></span><em></em></button></section>
+<section id="res" hidden><div><span>VAR decision</span><b id="rd"></b></div><div id="rpb"><span>Fans say</span><b id="rp"></b><b id="rs"></b></div></section>
+<section id="pay" hidden><p id="net"></p><p id="why"></p><button id="next">Next decision</button></section>
+<section id="more"><h2>More real decisions</h2><div id="tabs"></div></section>
+<a class="btn" id="tvlink" href="#tv">Open the TV screen</a>
+<p id="note"></p></main>
+</div>
+<div id="tv"><div id="L"><div class="bug"></div><div class="cap"></div><div id="slot"></div><div id="base"><p id="verdict"></p></div><p id="foot"></p>
+<div id="ctl"><button class="go" id="tgo">Start the check</button><button id="tnext">Skip to next</button><button id="tcrowd" aria-pressed="false">Add a test crowd</button><button class="snd" aria-pressed="false">Sound on</button><button id="full">Full screen</button></div></div>
+<div id="R"><div id="row"><span class="mark" aria-hidden="true">VAR</span><span id="tsec" hidden></span><p id="tst"></p></div>
+<div id="join"><div id="qr"></div><div><h2 id="jh">Scan to vote</h2><p id="jp">No app needed</p></div></div>
+<div id="vote" hidden><h2>What's the right call?</h2><div class="line"><div><span></span><b></b></div><div class="bar"><i></i></div></div><div class="line"><div><span></span><b></b></div><div class="bar"><i></i></div></div><p id="sub"></p></div>
+<div id="tres" hidden><div><span>VAR decision</span><b id="td"></b></div><div id="tpb"><span>Fans say</span><b id="tp"></b><em id="ts"></em></div></div></div></div>
+<script type="module" src="/src/main.ts"></script></body></html>
