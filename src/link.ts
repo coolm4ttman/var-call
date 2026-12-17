@@ -1,32 +1,29 @@
-/* How the TV's state reaches phones. Votes don't travel this way: they go to ClickHouse (see votes.ts).
-   Everything else only knows the Link interface, so to change how state travels
-   write another function like mqttLink and call it from main.ts. */
+/* How the TV's state reaches phones: through this site's own API (api/state.ts), which keeps it in ClickHouse.
+   It is plain HTTPS to the same address as the page, so it works on any network the page loads on. */
 
 export interface Link {
-  /** The TV sends its state to every phone in the room. Dropped if not connected. */
+  /** The TV sends its state to every phone in the room */
   send(state: object): void;
 }
 
-/* Public test brokers. Fine for a demo, but anyone can read or send messages. */
-const BROKERS: string[] = import.meta.env.VITE_BROKERS?.split(',') ?? ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+const post = (data: object) => fetch('/api/state', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
 
-/** Join a room over MQTT. Phones pass onState to hear the TV. Uses every broker at once, so one being down doesn't matter. */
-export function mqttLink(room: string, onState?: (state: any) => void): Link {
-  const topic = `varcall-demo/${room}/s`;
-  let clients: import('mqtt').MqttClient[] = [];
-  import('mqtt').then(({ default: mqtt }) => {
-    clients = BROKERS.map(url => {
-      const c = mqtt.connect(url, { reconnectPeriod: 1500, connectTimeout: 6000 });
-      if (onState) c.on('connect', () => c.subscribe(topic));
-      c.on('error', () => {});
-      c.on('message', (_, body) => { try { onState?.(JSON.parse(body.toString())); } catch { /* not ours */ } });
-      return c;
-    });
-  });
+/** Join a room. Phones pass onState and are told the TV's state about twice a second. */
+export function apiLink(room: string, onState?: (state: any) => void): Link {
+  if (onState) {
+    let busy = false;
+    setInterval(() => {
+      if (busy) return;
+      busy = true;
+      post({ room }).then(r => r.json()).then(m => { if (m.state) onState(m.state); }).catch(() => {}).finally(() => { busy = false; });
+    }, 500);
+  }
+  let sending = false;
   return {
     send(state) {
-      const m = JSON.stringify(state);
-      clients.forEach(c => c.connected && c.publish(topic, m));
+      if (sending) return; // the next send, half a second later, carries newer state anyway
+      sending = true;
+      post({ room, state }).catch(() => {}).finally(() => { sending = false; });
     },
   };
 }

@@ -33,7 +33,7 @@ npx playwright install chromium   # once
 npm run test:e2e              # browser tests: a TV and phones through full rounds
 ```
 
-The browser tests use a fake YouTube player, a local MQTT broker and votes kept in memory, so they don't touch YouTube, the public brokers or ClickHouse. That also means they can't prove real clips play. After changing `src/player.ts` or a clip, check it in a real browser.
+The browser tests use a fake YouTube player and votes kept in memory, so they don't touch YouTube or ClickHouse. That also means they can't prove real clips play. After changing `src/player.ts` or a clip, check it in a real browser.
 
 ## How it's laid out
 
@@ -42,7 +42,7 @@ The browser tests use a fake YouTube player, a local MQTT broker and votes kept 
 | `src/decisions.ts` | The nine decisions |
 | `src/game.ts` | Phases, the fan vote, the simulated crowd. Pure functions, no DOM |
 | `src/player.ts` | The YouTube clip player and the white VAR screen that covers it |
-| `src/link.ts` | How the TV's state reaches phones |
+| `src/link.ts` | How the TV's state reaches phones: through `/api/state` |
 | `src/votes.ts` | Sends votes and fetches the live count from the API |
 | `api/` | Vercel functions: `vote` stores a vote, `tick` returns the live count, `_store.ts` holds the ClickHouse queries |
 | `db/schema.sql` | The one ClickHouse table. Created automatically on first use |
@@ -64,6 +64,7 @@ Every vote is a row in the ClickHouse `fan_votes` table. Changing a vote adds a 
 - Phones (and the solo player) post votes to `/api/vote`, and try again every 2s if one didn't get through.
 - Twice a second the TV (or the solo page) posts to `/api/tick`, which returns fans per option from one ClickHouse query. The TV puts those numbers in the state it sends to phones.
 - The simulated crowd is generated inside ClickHouse: each tick asks for a burst of up to 10,000 fans, inserted with one `INSERT ... SELECT FROM numbers(n)`. Fans surge in when the check starts and tail off, reaching tens of thousands per decision. The TV's "Test crowd" button turns it off. Those rows are flagged `simulated = 1`, and the screens say when a simulated crowd is included.
+- The TV posts its state to `/api/state` twice a second, saved in the `room_state` table. Phones fetch it from there twice a second, so nothing but this site's own address is needed.
 - When the countdown ends the TV takes one last count, so votes that arrive after closing are stored but never counted.
 
 ## Add a decision
@@ -94,5 +95,5 @@ The Vercel project needs `CLICKHOUSE_URL`, `CLICKHOUSE_USER` and `CLICKHOUSE_PAS
 
 ## Known gaps
 
-- The TV's state still reaches phones through free public MQTT brokers (EMQX and HiveMQ). Anyone who knows a room's code could read it or pose as the TV. It goes through the small `Link` interface in `src/link.ts`, so it is one function to replace.
+- Anyone who knows a room's code could post to `/api/state` and pose as its TV. Fine for a demo; add a secret per room before using it for real.
 - The API trusts whoever calls it. Anyone could post votes or ask for crowd bursts in a room they know the code of.

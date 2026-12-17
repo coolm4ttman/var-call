@@ -12,3 +12,14 @@ CREATE TABLE IF NOT EXISTS fan_votes
 )
 ENGINE = MergeTree
 ORDER BY (room, round, voter, ts);
+
+-- What each TV is showing, saved twice a second so phones in its room can fetch it.
+CREATE TABLE IF NOT EXISTS room_state
+(
+    room  String,
+    state String,                        -- JSON, see State in src/game.ts
+    ts    DateTime64(3) DEFAULT now64(3)
+)
+ENGINE = MergeTree
+ORDER BY (room, ts)
+TTL toDateTime(ts) + INTERVAL 1 HOUR;

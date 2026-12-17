@@ -13,6 +13,10 @@ export interface Store {
   vote(v: Vote): Promise<void>;
   crowd(c: Crowd): Promise<void>;
   tally(room: string, round: string): Promise<Tally>;
+  /** The TV saves its state (as JSON text) so phones in the room can fetch it */
+  setState(room: string, state: string): Promise<void>;
+  /** The room's latest state, or null if its TV has gone quiet */
+  getState(room: string): Promise<string | null>;
 }
 
 /* ---------- ClickHouse ---------- */
@@ -20,6 +24,13 @@ export interface Store {
 const SCHEMA = `CREATE TABLE IF NOT EXISTS fan_votes
 (room String, round String, decision LowCardinality(String), voter String, choice Int8, simulated UInt8, ts DateTime64(3) DEFAULT now64(3))
 ENGINE = MergeTree ORDER BY (room, round, voter, ts)`;
+
+/** What the TV is showing, saved twice a second. Rows are dropped after an hour. */
+const STATE_SCHEMA = `CREATE TABLE IF NOT EXISTS room_state
+(room String, state String, ts DateTime64(3) DEFAULT now64(3))
+ENGINE = MergeTree ORDER BY (room, ts) TTL toDateTime(ts) + INTERVAL 1 HOUR`;
+const SET_STATE = `INSERT INTO room_state (room, state) SELECT {room:String}, {state:String}`;
+const GET_STATE = `SELECT state FROM room_state WHERE room = {room:String} AND ts > now64(3) - INTERVAL 15 SECOND ORDER BY ts DESC LIMIT 1 FORMAT JSONEachRow`;
 
 /** Fans per option. Simulated votes never change, so they are simply counted; for real fans the latest vote wins. */
 const TALLY = `SELECT choice, sum(fans) AS fans, sum(real) AS real FROM
@@ -59,7 +70,7 @@ function clickhouse(url: string, user: string, password: string, database: strin
     return text;
   }
   let ready: Promise<unknown> | null = null;
-  const table = () => (ready ??= run(SCHEMA).catch(e => { ready = null; throw e; }));
+  const table = () => (ready ??= Promise.all([run(SCHEMA), run(STATE_SCHEMA)]).catch(e => { ready = null; throw e; }));
   return {
     name: 'clickhouse',
     async vote(v) { await table(); await run(VOTE, { ...v }); },
@@ -75,13 +86,19 @@ function clickhouse(url: string, user: string, password: string, database: strin
       }
       return { heads, here };
     },
+    async setState(room, state) { await table(); await run(SET_STATE, { room, state }); },
+    async getState(room) {
+      await table();
+      const line = (await run(GET_STATE, { room })).trim();
+      return line ? JSON.parse(line).state : null;
+    },
   };
 }
 
 /* ---------- in memory, same behaviour ---------- */
 
 export function memory(random = Math.random): Store {
-  const rounds = new Map<string, { votes: Map<string, number>; sim: Pair }>();
+  const rounds = new Map<string, { votes: Map<string, number>; sim: Pair }>(), states = new Map<string, string>();
   const get = (room: string, round: string) => {
     const key = room + '/' + round;
     if (!rounds.has(key)) rounds.set(key, { votes: new Map(), sim: [0, 0] });
@@ -97,6 +114,8 @@ export function memory(random = Math.random): Store {
       votes.forEach(choice => { if (choice === 0 || choice === 1) { heads[choice]++; here++; } });
       return { heads, here };
     },
+    async setState(room, state) { states.set(room, state); },
+    async getState(room) { return states.get(room) ?? null; },
   };
 }
 
@@ -113,7 +132,7 @@ export function getStore(): Store {
 
 /* ---------- checking what comes in ---------- */
 
-const ID = /^[a-z0-9]{6,20}$/;
+export const ID = /^[a-z0-9]{6,20}$/;
 export const okRound = (m: any) => !!m && ID.test(m.room) && ID.test(m.round) && /^[a-z0-9-]{1,40}$/.test(m.decision);
 
 /** A vote from a fan: i of 0 or 1 sets it, anything else withdraws it */

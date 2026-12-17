@@ -3,7 +3,7 @@ import './styles.css';
 import { DECISIONS, type Decision } from './decisions';
 import { canVote, crowdSize, driftLean, emptyState, fansSay, readState, roundSeconds, startLean, type Phase, type Role, type State } from './game';
 import { createPlayer } from './player';
-import { mqttLink, type Link } from './link';
+import { apiLink, type Link } from './link';
 import { fetchTally, sendVote } from './votes';
 import { $, all, mem, rnd } from './dom';
 import { createTv } from './tv';
@@ -181,10 +181,10 @@ function onState(m: any) {
 function connect() {
   if (inClaude || role === 'solo') return;
   if (role === 'tv') {
-    link = mqttLink(room);
+    link = apiLink(room);
     setInterval(() => { if (app.state.phase === 'ready') tick(); push(); }, 500);
   } else {
-    link = mqttLink(room, onState);
+    link = apiLink(room, onState);
     setInterval(() => {
       const ok = heard && performance.now() - heard < 4000;
       $('live').hidden = !!ok;
