@@ -72,7 +72,10 @@ export function createTv(app: App): Screen {
     tween($('tsub'), n, count);
     $('tsec').textContent = String(S.left);
     if (S.phase === 'ready') $('tst').textContent = n ? votes + ' in' : 'Up next';
-    $('foot').textContent = S.t ? 'Includes a simulated test crowd' : '';
+    /* real fans in the room, so one phone's vote shows up even among a big simulated crowd */
+    const here = S.here || 0, el = $('here'), text = `${num(here)} in this room`;
+    el.hidden = !S.t || !here;
+    if (el.textContent !== text) { el.textContent = text; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
   }
 
   return { fresh() {}, screen, draw, resend() {} };

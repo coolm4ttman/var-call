@@ -31,6 +31,7 @@
     getVideoData() { return { video_id: this.v }; }
     isMuted() { return this.muted; }
     unloadModule() {}
+    setOption() {}
   }
   window.YT = { Player };
   window.onYouTubeIframeAPIReady?.();

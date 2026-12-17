@@ -38,7 +38,7 @@ describe('phases', () => {
 describe('state from the TV', () => {
   const good = { r: 'round001', cur: 2, phase: 'check', left: 12, heads: [3, 4], w: null, t: false, n: 1 };
   it('is accepted when well formed', () => {
-    expect(readState(good, 9)).toEqual({ r: 'round001', cur: 2, phase: 'check', left: 12, heads: [3, 4], w: null, t: false });
+    expect(readState(good, 9)).toEqual({ r: 'round001', cur: 2, phase: 'check', left: 12, heads: [3, 4], here: 0, w: null, t: false });
   });
   it('is rejected when malformed', () => {
     expect(readState({ ...good, cur: 9 }, 9)).toBeNull();

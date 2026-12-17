@@ -2,8 +2,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 export type Pair = [number, number];
-/** Fans on [option 0, option 1] */
-export interface Tally { heads: Pair }
+/** heads = fans on [option 0, option 1]; here = how many of them are real, not simulated */
+export interface Tally { heads: Pair; here: number }
 export interface Vote { room: string; round: string; decision: string; voter: string; choice: number }
 /** A burst of n simulated fans. lean = the share saying option 0. */
 export interface Crowd { room: string; round: string; decision: string; n: number; lean: number }
@@ -22,12 +22,12 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS fan_votes
 ENGINE = MergeTree ORDER BY (room, round, voter, ts)`;
 
 /** Fans per option. Simulated votes never change, so they are simply counted; for real fans the latest vote wins. */
-const TALLY = `SELECT choice, sum(fans) AS fans FROM
+const TALLY = `SELECT choice, sum(fans) AS fans, sum(real) AS real FROM
 (
-  SELECT choice, count() AS fans FROM fan_votes
+  SELECT choice, count() AS fans, 0 AS real FROM fan_votes
   WHERE room = {room:String} AND round = {round:String} AND simulated = 1 GROUP BY choice
   UNION ALL
-  SELECT choice, count() AS fans FROM
+  SELECT choice, count() AS fans, count() AS real FROM
   (SELECT voter, argMax(choice, ts) AS choice FROM fan_votes
    WHERE room = {room:String} AND round = {round:String} AND simulated = 0 GROUP BY voter)
   WHERE choice IN (0, 1) GROUP BY choice
@@ -67,11 +67,13 @@ function clickhouse(url: string, user: string, password: string, database: strin
     async tally(room, round) {
       await table();
       const heads: Pair = [0, 0];
+      let here = 0;
       for (const line of (await run(TALLY, { room, round }, FRESH)).split('\n').filter(Boolean)) {
         const row = JSON.parse(line);
         heads[row.choice as 0 | 1] = +row.fans;
+        here += +row.real;
       }
-      return { heads };
+      return { heads, here };
     },
   };
 }
@@ -91,8 +93,9 @@ export function memory(random = Math.random): Store {
     async crowd(c) { const { sim } = get(c.room, c.round); for (let j = 0; j < c.n; j++) sim[random() < c.lean ? 0 : 1]++; },
     async tally(room, round) {
       const { votes, sim } = get(room, round), heads: Pair = [...sim];
-      votes.forEach(choice => { if (choice === 0 || choice === 1) heads[choice]++; });
-      return { heads };
+      let here = 0;
+      votes.forEach(choice => { if (choice === 0 || choice === 1) { heads[choice]++; here++; } });
+      return { heads, here };
     },
   };
 }

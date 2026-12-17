@@ -13,4 +13,4 @@ async function post(path: string, data: object) {
 export const sendVote = (vote: Round & { id: string; i: number }): Promise<boolean> => post('/api/vote', vote).then(() => true, () => false);
 
 /** The live count for a round. crowd adds that many simulated fans first. */
-export const fetchTally = (round: Round & { crowd?: { n: number; lean: number } }): Promise<{ heads: Pair }> => post('/api/tick', round);
+export const fetchTally = (round: Round & { crowd?: { n: number; lean: number } }): Promise<{ heads: Pair; here: number }> => post('/api/tick', round);

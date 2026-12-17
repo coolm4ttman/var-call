@@ -22,6 +22,11 @@ export interface Player {
 }
 
 /** blocked = don't try to play (file:// or a preview frame). currentId = the video the app wants right now. */
+/** Turn YouTube's subtitles off, however the viewer's own YouTube settings have them */
+function noSubtitles(p: any) {
+  try { p.unloadModule?.('captions'); p.unloadModule?.('cc'); p.setOption?.('captions', 'track', {}); } catch { /* not loaded yet */ }
+}
+
 export function createPlayer(blocked: boolean, currentId: () => string): Player {
   let P: any = null, seg: [number, number] | null = null, pready = false;
   let up = 0, ld = 0, hung = 0, still = 0;
@@ -61,14 +66,15 @@ export function createPlayer(blocked: boolean, currentId: () => string): Player 
       const go = () => {
         P = new YT.Player('clip', {
           videoId: id,
-          playerVars: { start: Math.floor(from()), autoplay: 1, mute: 1, playsinline: 1, rel: 0, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3 },
+          playerVars: { start: Math.floor(from()), autoplay: 1, mute: 1, playsinline: 1, cc_load_policy: 0, rel: 0, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3 },
           events: {
             onReady(e: any) {
               pready = true; hung = performance.now(); e.target.mute();
               const now = currentId();
               if (P._v !== now) { P._v = now; P.loadVideoById({ videoId: now, startSeconds: from() }); } else e.target.playVideo();
             },
-            onStateChange(e: any) { if (e.data === 1) e.target.unloadModule?.('captions'); },
+            onStateChange(e: any) { if (e.data === 1) noSubtitles(e.target); },
+            onApiChange(e: any) { noSubtitles(e.target); }, // fires when YouTube's captions module loads, which can be after play starts
             onError: fallback,
           },
         });

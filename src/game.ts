@@ -22,6 +22,8 @@ export interface State {
   left: number;
   /** fans on each option */
   heads: Pair;
+  /** how many of those are real fans, not the simulated crowd */
+  here?: number;
   /** what fans say (the option with most fans), set when the round is over */
   w: number | null;
   /** true if a simulated crowd is included */
@@ -49,7 +51,7 @@ const pair = (a: any) => Array.isArray(a) && a.length === 2 && a.every(Number.is
 /** Check a state message from the TV before a phone trusts it. Returns a clean State or null. */
 export function readState(m: any, decisions: number): State | null {
   if (!m || !Number.isInteger(m.cur) || m.cur < 0 || m.cur >= decisions || !PHASES.includes(m.phase) || !pair(m.heads)) return null;
-  return { r: m.r, cur: m.cur, phase: m.phase, left: +m.left || 0, heads: m.heads, w: m.w === 0 || m.w === 1 ? m.w : null, t: !!m.t };
+  return { r: m.r, cur: m.cur, phase: m.phase, left: +m.left || 0, heads: m.heads, here: +m.here || 0, w: m.w === 0 || m.w === 1 ? m.w : null, t: !!m.t };
 }
 
 /* ---------- simulated crowd ---------- */

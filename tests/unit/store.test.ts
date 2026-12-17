@@ -65,6 +65,6 @@ describe('counting', () => {
     const s = memory();
     await cast(s, { i: 1 });
     await s.crowd({ ...round, n: 100, lean: 1 });
-    expect(await heads(s)).toEqual([100, 1]);
+    expect(await s.tally('room01', 'round001')).toEqual({ heads: [100, 1], here: 1 });
   });
 });

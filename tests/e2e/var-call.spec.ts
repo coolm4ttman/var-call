@@ -53,7 +53,6 @@ test('one TV and three phones through a full round', async ({ browser }) => {
     await noSidewaysScroll(p);
   }
   await expect(tv.locator('#tst')).toHaveText('2 votes in');
-  await expect(tv.locator('#foot')).toHaveText('');
 
   /* the TV starts the countdown: early votes still count */
   await tv.locator('#tgo').click();
@@ -282,10 +281,9 @@ test('all nine decisions play through solo at 360px with one tap each', async ({
   await expect(page.locator('#top .cap')).toHaveText(DECISIONS[0].caption); // wrapped round to the first
 });
 
-test('the TV runs a big simulated crowd by default and says so on every screen', async ({ browser }) => {
+test('the TV runs a big simulated crowd by default and phones say so', async ({ browser }) => {
   const tv = await openTv(await profile(browser, TV), true);
   await expect(tv.locator('#tcrowd')).toHaveAttribute('aria-pressed', 'true');
-  await expect(tv.locator('#foot')).toHaveText('Includes a simulated test crowd');
   const phone = await openPhone(browser, await roomOf(tv));
   await expect(phone.locator('#note')).toHaveText('Real decisions. The crowd is simulated.');
   await expect(phone.locator('#fans')).toBeHidden(); // nobody has voted yet
@@ -297,9 +295,12 @@ test('the TV runs a big simulated crowd by default and says so on every screen',
   await expect(option(phone, 0).locator('b')).toHaveText(/^\d+%$/);
   await noSidewaysScroll(phone);
 
-  await tv.locator('#tcrowd').click(); // turned off: the label stays for this round, since its numbers still include the crowd
-  await expect(tv.locator('#foot')).toHaveText('Includes a simulated test crowd');
+  /* one real vote shows on the TV even among thousands of simulated fans */
+  await expect(tv.locator('#here')).toBeHidden();
+  await option(phone, 0).click();
+  await expect(tv.locator('#here')).toHaveText('1 in this room');
+
+  await tv.locator('#tcrowd').click(); // turned off: the phone's label stays for this round, since its numbers still include the crowd
   await tv.locator('#tnext').click();
-  await expect(tv.locator('#foot')).toHaveText('');
   await expect(phone.locator('#note')).toHaveText('Real decisions, real votes.');
 });

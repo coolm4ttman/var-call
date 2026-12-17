@@ -28,6 +28,7 @@ describe.skipIf(!process.env.CLICKHOUSE_URL || process.env.VAR_STORE === 'memory
     const before = await heads();
     await getStore().crowd({ ...round, n: 500, lean: 1 });
     expect(await heads()).toEqual([before[0] + 500, before[1]]); // everyone on option 0
+    expect((await getStore().tally(round.room, round.round)).here).toBe(2); // only the two real fans
     await getStore().crowd({ ...round, n: 10_000, lean: .7 });
     const after = await heads(), added = after[0] + after[1] - before[0] - before[1] - 500;
     expect(added).toBe(10_000);
