@@ -1,26 +1,28 @@
 /* The sponsor slot. Change this one object to switch sponsor.
-   logo is a file in public/ (leave it '' for name only). note is shown beside it:
-   there is no sponsor deal yet, so it says this is a concept. */
+   line is the wording before the logo. "Powered by" is simply true here: the app runs on ClickHouse.
+   Wording such as "Brought to you by" claims a sponsorship, so only use it once there is a deal.
+   logo is a file in public/ that includes the name (leave it '' to show the name as text).
+   note is an optional small tag after it, such as 'Concept demo'. */
 export const SPONSOR = {
+  line: 'Powered by',
   name: 'ClickHouse',
   logo: '/sponsors/clickhouse.svg',
-  note: 'Concept demo',
+  note: '',
 };
-// export const SPONSOR = { name: 'Microsoft', logo: '/sponsors/microsoft.svg', note: 'Concept demo' };
-// export const SPONSOR = { name: 'AWS', logo: '/sponsors/aws.svg', note: 'Concept demo' };
+// export const SPONSOR = { line: 'Powered by', name: 'Microsoft', logo: '/sponsors/microsoft.svg', note: '' };
+// export const SPONSOR = { line: 'Powered by', name: 'AWS', logo: '/sponsors/aws.svg', note: '' };
 
-/** Fill an element with "Brought to you by [logo] Name · note" */
+/** Fill an element with "Powered by [logo]", falling back to the name as text if there is no logo */
 export function sponsorLine(el: HTMLElement) {
-  el.textContent = 'Brought to you by ';
+  el.textContent = SPONSOR.line + ' ';
+  const name = document.createElement('b');
+  name.textContent = SPONSOR.name;
   if (SPONSOR.logo) {
     const img = new Image();
-    img.alt = '';
-    img.onerror = () => img.remove(); // no logo file yet: the name alone still reads fine
+    img.alt = SPONSOR.name;
+    img.onerror = () => img.replaceWith(name);
     img.src = SPONSOR.logo;
     el.append(img);
-  }
-  const name = document.createElement('b'), note = document.createElement('small');
-  name.textContent = SPONSOR.name;
-  note.textContent = SPONSOR.note;
-  el.append(name, note);
+  } else el.append(name);
+  if (SPONSOR.note) { const note = document.createElement('small'); note.textContent = SPONSOR.note; el.append(note); }
 }
