@@ -8,6 +8,7 @@ import { fetchTally, sendVote } from './votes';
 import { $, all, mem, rnd } from './dom';
 import { createTv } from './tv';
 import { createPhone } from './phone';
+import { sponsorLine } from './sponsor';
 
 /** What tv.ts and phone.ts each provide */
 export interface Screen {
@@ -70,6 +71,8 @@ const app: App = {
 };
 
 const player = createPlayer(inClaude || location.protocol === 'file:', () => app.decision().youtubeId);
+all('.spon').forEach(sponsorLine);
+
 const view: Screen = role === 'tv' ? createTv(app) : createPhone(app);
 
 /* ---------- drawing shared by both screens ---------- */

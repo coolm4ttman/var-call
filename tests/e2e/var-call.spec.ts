@@ -41,6 +41,7 @@ test('one TV and three phones through a full round', async ({ browser }) => {
   const room = await roomOf(tv);
   await expect(tv.locator('#tst')).toHaveText('Up next');
   await expect(tv.locator('#L .cap')).toHaveText(d.caption);
+  await expect(tv.locator('#L .spon')).toHaveText('Brought to you by ClickHouseConcept demo');
 
   /* two phones join and vote before the check starts: one tap each */
   const a = await openPhone(browser, room), b = await openPhone(browser, room);
@@ -49,6 +50,7 @@ test('one TV and three phones through a full round', async ({ browser }) => {
     await expect(p.locator('#live')).toBeHidden();
     await expect(p.locator('#go')).toBeHidden();
     await expect(p.locator('#qt')).toHaveText("What's the right call?");
+    await expect(p.locator('main .spon')).toHaveText('Brought to you by ClickHouseConcept demo');
     await option(p, 0).click(); // Penalty
     await expect(option(p, 0)).toHaveAttribute('aria-pressed', 'true');
     await noSidewaysScroll(p);

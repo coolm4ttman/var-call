@@ -35,6 +35,7 @@ button{transition:transform .08s ease,box-shadow .15s ease,background-color .15s
 #pulse{display:grid;gap:8px}#clock{height:6px;border-radius:3px;background:var(--soft);overflow:hidden}#clock i{display:block;height:100%;width:100%;background:var(--v);transition:width 1s linear}
 #fans{font-weight:600;font-size:15px}#fans b{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
 #opts button{position:relative;overflow:hidden;padding-bottom:22px}#opts button::before,#opts button::after{content:"";position:absolute;left:0;bottom:0;height:8px;background:var(--deep)}#opts button::before{width:100%;opacity:.15}#opts button::after{width:var(--p,0%);transition:width .5s ease}
+.spon{display:flex;align-items:center;flex-wrap:wrap;gap:.35em;font-size:13px;font-weight:500}.spon img{height:1.3em;width:auto}.spon b{font-weight:800}.spon small{font-size:.8em;font-weight:600;padding:.15em .6em;border-radius:1em;background:var(--soft);color:var(--deep);margin-left:.3em}
 /* ---------- the big screen ---------- */
 body.tv{max-width:none;height:100vh;overflow:hidden;background:#fff;font-size:min(1.15vw,2vh)}
 .tv #phone{display:none}body:not(.tv) #tv{display:none}
@@ -55,3 +56,5 @@ body.tv{max-width:none;height:100vh;overflow:hidden;background:#fff;font-size:mi
 .bar{height:2.4em;border-radius:.6em;overflow:hidden;background:#e7def2}.bar i{display:block;height:100%;background:var(--o0);transition:width .3s linear}.line+.line .bar i{background:var(--o1)}#sub,#tsub{font-size:1.9em;font-weight:600}
 .end #R{padding:0}#tres{flex:1;display:grid;grid-template-rows:2fr 3fr}#tres>div{padding:0 3em;display:flex;flex-direction:column;justify-content:center;background:var(--deep);color:#fff}#tres>div>span{font-size:2.3em;font-weight:600}#tres>div>b{font-size:6em;font-weight:800;line-height:1.1;white-space:nowrap;letter-spacing:-.02em}#tbars{display:grid;gap:1.4em;margin:1.2em 0 1em}#tbars .line{transition:opacity .3s}#tbars .lost{opacity:.4}
 #tres .agree,#tres .dis,#tres .p{background:#fff;color:var(--deep)}
+
+#L .spon{font-size:1.25em;margin-top:.6em}#L .spon small{background:#ffffff2e;color:#fff}
